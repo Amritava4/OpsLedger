@@ -5,6 +5,7 @@ from typing import Literal
 
 from pydantic import Field
 
+from .trace import timed, event
 from . import db
 from .rules import Decision, Lookup, Order, Strict, eligibility_engine, money
 from .policy import cite
@@ -22,6 +23,7 @@ class Receipt(Strict):
     rows: int = 0
 
 
+@timed
 def order_lookup(conn: sqlite3.Connection, sid: str, request: Lookup) -> Order | None:
     row = conn.execute("""
         SELECT o.id,o.account,o.item,o.paid,o.hold,o.defect,a.tier,a.region,s.status,s.delivered,
@@ -34,6 +36,7 @@ def order_lookup(conn: sqlite3.Connection, sid: str, request: Lookup) -> Order |
     return Order(**(dict(row) | {"hold": bool(row["hold"]), "suspicious": bool(row["suspicious"])}))
 
 
+@timed
 def propose(conn, sid: str, order: Order, offer: Decision, chaos: bool):
     token = db.key()
     conn.execute("INSERT INTO approvals VALUES(?,?,?,?,?,?,?,'open',?)",
@@ -46,6 +49,7 @@ def reject():
     return Receipt(state="rejected", text="Invalid, expired or changed proposal. Request a fresh quote.")
 
 
+@timed
 def post(sid: str, req: Execution):
     with db.transaction() as conn:
         approval = conn.execute("SELECT * FROM approvals WHERE sid=? AND id=? AND token=?",
@@ -77,6 +81,7 @@ def post(sid: str, req: Execution):
     return "posted"
 
 
+@timed
 def reconcile(sid: str, req: Execution, state: str) -> Receipt:
     with db.transaction(False) as conn:
         row = conn.execute("""
@@ -91,12 +96,14 @@ def reconcile(sid: str, req: Execution, state: str) -> Receipt:
         return Receipt(state=state, rows=1, text=f"{prefix}{label} for {req.id} · {money(row['amount'])}. {cite('Payments §1')}")
 
 
+@timed
 def refund_executor(sid: str, req: Execution) -> Receipt:
     try:
         try:
             state = post(sid, req)
         except TimeoutError:
             receipt = reconcile(sid, req, "posted")
+            event("timeout reconciliation",outcome=receipt.state)
             return receipt.model_copy(update={"text": "Refund timeout. Checked the ledger. " + receipt.text})
         if isinstance(state, Receipt):
             return state

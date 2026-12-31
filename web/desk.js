@@ -18,7 +18,19 @@ async function api(path, body) {
     body:JSON.stringify(body)
   } : {});
   if (!response.ok) throw new Error("Request failed ("+response.status+"). Reload to check the ledger before retrying.");
-  return response.json();
+  const data = await response.json();
+  if (data.trace) {
+    const box = $("#traces");
+    if (!box.children.length) box.replaceChildren();
+    const t = data.trace;
+    const block = node("details","");
+    block.append(node("summary",t.mode+" · "+t.status+" · "+t.ms+" ms"),
+      node("pre","Request "+t.request+"\nApproval · "+t.approval+"\n"+t.steps.map(s=>JSON.stringify(s)).join("\n")));
+    block.append(node("p","Estimated USD · "+(t.estimated_usd?.toFixed(7) ?? "—")));
+    box.prepend(block);
+    if (box.children.length > 20) box.lastElementChild.remove();
+  }
+  return data;
 }
 
 function show(title, description, action = null, label = "") {
@@ -62,6 +74,8 @@ function welcome() {
 
 function render() {
   if (!ledger) return;
+  $("#metrics").replaceChildren(...Object.entries(ledger.metrics || {}).map(([k,v])=>
+    node("span",k.replaceAll("_"," ")+" · "+(k==="mean_usd" ? v?.toFixed(7) ?? "—" : v ?? "—"))));
   const orders = table === "orders";
   for (const name of ["orders","refunds"]) {
     $("#"+name).setAttribute("aria-pressed", name === table);
@@ -143,6 +157,7 @@ function send(message, race = false) {
     let reply;
     try { reply = await api("chat",{message, chaos:$("#chaos").checked}); }
     finally { waiting.remove(); }
+    await refresh();
     $("#mode").textContent = reply.mode;
     line(reply.text);
     if (reply.proposal) {
@@ -163,6 +178,7 @@ function dismiss() {
   dialog.close();
   if (action?.body) run(async () => {
     const reply = await api("chat",{message:"stop", chaos:false});
+    await refresh();
     $("#mode").textContent = reply.mode;
     line(reply.text);
   });
@@ -178,6 +194,7 @@ $("#approve").onclick = () => {
     if (action.reset) {
       await api("reset",{reset_key:ledger.reset_key, confirm:"reset"});
       $("#chaos").checked = false;
+      $("#traces").replaceChildren();
       $("#message").value = "";
       $("#mode").textContent = fallback;
       welcome();

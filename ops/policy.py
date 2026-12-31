@@ -2,6 +2,7 @@
 import re
 from datetime import date
 
+from .trace import timed, event
 from .db import ROOT, AS_OF
 
 
@@ -51,6 +52,7 @@ def cite(*refs):
     return " ".join(f"[{r}]" for r in dict.fromkeys(refs))
 
 
+@timed
 def search(query: str, on: date = AS_OF):
     terms = words(query)
     if re.search(r"\b\d{3,}\b", query) or on < date(2026,1,1):
@@ -72,6 +74,7 @@ def search(query: str, on: date = AS_OF):
     if "Addendum §1" in scores:
         # Present the superseding clause first, with its historical context.
         scores["Addendum §1"] = max(scores.values()) + 1
+    event("retrieval",scores=scores)
     return sorted(scores, key=scores.get, reverse=True)
 
 

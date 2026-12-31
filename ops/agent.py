@@ -75,7 +75,7 @@ def respond(sid: str, turn: Turn):
     baseline = classify(stripped, prior, bool(ids))
     intent, result["mode"] = route(text, prior, baseline)
     if baseline == "policy" and intent in ("eligibility","refund"):
-        intent = "policy"
+        intent, result["mode"] = "policy", FALLBACK
     if intent in ("unknown", "policy"):
         return result | {"text": answer(text) if intent == "policy" else UNKNOWN}
     continuing = pending is not None and pending.intent == intent

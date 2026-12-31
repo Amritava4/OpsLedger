@@ -12,6 +12,15 @@ from .test_tools import quote
 
 
 class Recovery(Sandbox):
+    @patch.dict(os.environ, LLM_PROVIDER="gemini", GEMINI_API_KEY=db.key(), OPS_ENABLE_GEMINI="1")
+    def test_provider_retry(self):
+        with patch("ops.provider.gemini",side_effect=[TimeoutError(), Plan(intent="lookup")]) as model:
+            self.assertEqual(respond("a",Turn(message="Lookup OL-1001"))["mode"],"LLM Mode")
+            self.assertEqual(model.call_count,2)
+        with patch("ops.provider.gemini",side_effect=HTTPError("test",429,"",{},None)) as model:
+            self.assertEqual(respond("a",Turn(message="Lookup OL-1001"))["mode"],FALLBACK)
+            model.assert_called_once()
+
     def test_503(self):
         turn = Turn(message="Refund OL-1021", chaos=True)
         self.assertIn("recovered", respond("a", turn)["text"])

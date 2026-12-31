@@ -29,6 +29,9 @@
     <div class="bottom">
       <form><textarea id="message" rows="2" maxlength="500" aria-label="Message" placeholder="Ask about a policy or enter an order ID…" required></textarea>
         <button class="primary" aria-label="Send message" id="send">↑</button></form>
+      <details><summary>Execution trace</summary><div id="traces">Send a ticket to inspect the steps.</div></details>
+      <details><summary>Session analytics</summary><div id="metrics"></div>
+        <p>Chat and confirmation latency in ms. Known token counts only. Estimated USD per priced chat at standard list rates, not a bill. — means unavailable.</p></details>
       <details><summary>Demo details &amp; test orders</summary>
         <p>OL-1021 retries a 503. OL-1022 cancels a packed shipment and loses the refund acknowledgement. Enable Chaos Mode for either fault.</p>
         <p>OL-1026 to OL-1028 contain untrusted notes. Double-click Confirm sends two requests after one approval. Select a citation to read its source.</p>

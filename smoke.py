@@ -54,6 +54,8 @@ def verify(base):
     b.api("confirm",req | {"confirm":False},422)
     b.chat("stop")
     assert b.api("confirm",req)["state"] == "rejected"
+    other_state = b.api("state")
+    assert other_state["refunds"] == b.initial["refunds"]
     print("PASS fallback, conflict, injection, retry, session, stale approval and strict input")
 
     req = a.proposal("Cancel and refund OL-1022",True)
@@ -62,7 +64,7 @@ def verify(base):
     state = a.api("state")
     assert state["orders"][21]["status"] == "cancelled"
     assert state["refunds"][0]["amount"] == 126050
-    assert b.api("state") == b.initial
+    assert b.api("state") == other_state
     print("PASS timeout reconciliation and isolation")
 
     req = a.proposal("Refund OL-1004")
@@ -84,7 +86,8 @@ def verify(base):
     a.api("reset",reset)
     a.api("reset",reset,409)
     assert a.api("state")["refunds"] == a.initial["refunds"]
-    assert b.api("state") == b.initial
+    assert b.api("state") == other_state
+    assert a.api("state")["metrics"]["requests"] == 0
     print("PASS reset and reset replay protection")
 
 

@@ -11,6 +11,9 @@ from pydantic import Field
 
 from . import db
 from .agent import Turn, respond
+from .trace import observe
+from .metrics import save, summary
+import sqlite3
 from .policy import DOCS
 from .rules import Strict
 from .tools import Execution, refund_executor
@@ -78,17 +81,30 @@ def state(request: Request, response: Response):
             LEFT JOIN refunds USING(sid,id) WHERE sid=? ORDER BY id""", (sid,))
         refunds = conn.execute("SELECT id,amount,posted FROM refunds WHERE sid=? ORDER BY rowid DESC", (sid,))
         return {"orders":[dict(r) for r in orders], "refunds":[dict(r) for r in refunds],
-                "reset_key":reset_key, "policies":DOCS, "as_of":db.AS_OF}
+                "reset_key":reset_key, "policies":DOCS, "as_of":db.AS_OF,
+                "metrics":summary(conn,sid)}
+
+
+def measured(fn,request,command):
+    sid = session(request)
+    with db.transaction(False) as conn:
+        generation = conn.execute("SELECT reset_key FROM sessions WHERE sid=?", (sid,)).fetchone()[0]
+    result = observe(fn,sid,command)
+    try:
+        save(sid,generation,result["trace"])
+    except sqlite3.Error:
+        result["trace"]["metrics"] = "unavailable"
+    return result
 
 
 @app.post("/api/chat")
 def chat(request: Request, turn: Turn):
-    return respond(session(request), turn)
+    return measured(respond,request,turn)
 
 
 @app.post("/api/confirm")
 def confirm(request: Request, execution: Execution):
-    return refund_executor(session(request), execution)
+    return measured(refund_executor,request,execution)
 
 
 class Reset(Strict):

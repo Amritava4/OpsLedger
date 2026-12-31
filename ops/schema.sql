@@ -6,6 +6,11 @@ CREATE TABLE IF NOT EXISTS accounts(
  sid TEXT REFERENCES sessions ON DELETE CASCADE, account TEXT, tier TEXT, region TEXT,
  PRIMARY KEY(sid,account)
 );
+CREATE TABLE IF NOT EXISTS metrics(
+ sid TEXT REFERENCES sessions ON DELETE CASCADE, mode TEXT,status TEXT,ms REAL,
+ retries INTEGER,incoming INTEGER,outgoing INTEGER,usd REAL
+);
+CREATE INDEX IF NOT EXISTS session_metrics ON metrics(sid,ms);
 CREATE TABLE IF NOT EXISTS orders(
  sid TEXT, id TEXT, account TEXT, item TEXT, paid INTEGER CHECK(paid>0),
  defect TEXT CHECK(defect IN ('unreported','reported','verified','rejected')),

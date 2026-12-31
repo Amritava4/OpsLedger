@@ -4,6 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from .trace import timed, event
 from .db import AS_OF
 from .policy import DOCS, cite
 
@@ -40,6 +41,7 @@ def money(n: int):
     return f"₹{n//100:,}.{n%100:02d}"
 
 
+@timed
 def eligibility_engine(order: Order, on: date = AS_OF) -> Decision:
     def block(reason, ref):
         return Decision(reason=f"{reason} {cite(ref)}")
