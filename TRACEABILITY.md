@@ -8,8 +8,8 @@ Checked 31 December 2026. A checked row has the indicated evidence. Pending rows
 |---|---|---|---|---|
 | [x] | A • At least 10 operational documents | policies/*.md, ops/policy.py | test_db.test_seed, document review | 12 dated documents across 10 operating topics, amendment and precedence |
 | [x] | A • Two conflicts and partial dated override | policies/Refunds.md, Regions.md, Returns.md, Tiers.md, Addendum.md, Priority.md and ops/rules.py | test_rules.test_date, test_boundaries, test_defects and Conflicts | 3/3 with section checks, amendment tested before and on effective date |
-| [x] | A • Keyword search and inline sources for claims and numbers | ops/policy.py, ops/rules.py, ops/tools.py, web/desk.js | Conflicts, test_rules.test_unknown, browser policy preset | Expected citations present in 3/3 and visible in chat |
-| [x] | A • Unsupported questions abstain and escalate | ops/policy.py, ops/agent.py | Unanswerable | 3/3 after corrections |
+| [x] | A • Keyword search and inline sources for claims and numbers | ops/policy.py, ops/rules.py, ops/tools.py, web/desk.js | Conflicts, test_rules.Policies.test_conversational_policy_questions, browser policy preset | 7/7 conflicts and 8/8 paraphrases retrieved the expected sections |
+| [x] | A • Unsupported questions abstain and escalate | ops/policy.py, ops/agent.py | Unanswerable, test_rules.Policies.test_conversational_unknowns | 7/7 evaluations and 6/6 conversational negative checks passed |
 | [x] | B • Real database with 25+ orders, accounts, shipments, previous refunds | ops/db.py, ops/schema.sql | test_db.test_seed, smoke.py | 30 orders, 30 accounts, 30 shipments, 2 existing refunds per isolated session |
 | [x] | B • Three typed tools | ops/tools.py, ops/rules.py | test_tools.test_isolation_and_snapshot, smoke.py | Strict validation rejects submitted amounts and invalid approval payloads |
 | [x] | B • Windows, tiers and money in code | ops/rules.py | test_rules.py, Memory and maths | Inclusive boundaries, integer rounding, four claim states and 3/3 money cases |

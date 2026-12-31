@@ -1,5 +1,21 @@
 # Verification log
 
+## Policy paraphrases · 5b46d3e · 31 December 2026
+
+All eight supported paraphrases failed on 5258740. After the fix, each returned the same set of sections as its short query. All six negative checks abstained. The keyword search still rejects unfamiliar terms. The evaluation cases and scoring are unchanged.
+
+- `python evaluate.py` passed 35/35 offline, including 15/15 mandatory and 7/7 in each group.
+- `python -m unittest` passed 32/32.
+- Render reported 5b46d3e live. Five paced requests to `/api/chat` in one fresh session returned LLM Mode and matched the local answer text exactly. No proposals appeared and the refund count stayed at two. This was a focused hosted check.
+
+| Hosted question | Observed answer |
+|---|---|
+| Hi, could you please explain your refund policy? | Standard window through day 30 |
+| How long does the warranty last? | 12-month repair warranty |
+| Could you clarify the refund window for Enterprise customers? | Day 50 supersedes day 45 |
+| Are there any special refund rules for EU customers? | Fee-free through day 21 |
+| Could you explain your refund policy for stolen phones? | Abstained and referred to a support specialist |
+
 ## Release fe6f49e · 31 December 2026
 
 Render reported this revision live. The previous strict result was 12/15 on ca1bdca. This release used one targeted and one complete run in that order. No reruns were selected for score. Both used fresh ephemeral sessions on the existing service. No new keys or providers were used.
