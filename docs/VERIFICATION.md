@@ -1,5 +1,15 @@
 # Verification log
 
+## Release ca1bdca · 31 December 2026
+
+The audit baseline at a82f66c passed 15/15 offline and 17/17 unit tests. The hosted application at 46db2aa differed only in documentation and passed 11/15. After changes, python evaluate.py passed 15/15 mandatory and 35/35 expanded with seven passes per group. python -m unittest -v passed 21/21. The two-cookie smoke.py test passed locally with Gemini off, including reset of analytics. Node syntax check passed. detect-secrets found no tracked secrets and pip-audit reported no known package vulnerabilities. CodeRabbit CLI was signed out.
+
+Render reported ca1bdca live. The targeted hosted retest passed Verified defect and Lost device, while Store credit triggered the intent guard. The complete python evaluate.py --deployed run scored 3/3, 3/3, 3/3, 1/3 and 2/3 in README order. The three failures are recorded in FAILURES.md. No live 35-case score is claimed.
+
+An anonymous browser run passed the four presets. The policy trace recorded Addendum §1 score 8 and 92 input and 11 output tokens. Injection escalated. The cancellation timeout reconciled ₹1,260.50. Two concurrent OL-1004 requests produced one ₹1,349.55 row. Analytics showed 7 requests including 4 model turns and 3 confirmations. The escalation counted as one failed outcome. Observed p50 was 697.771 ms and p95 was 2833.443 ms for this small session. The mean list-price estimate was USD 0.0000546 for four priced turns. Confirmed reset restored 2 prior refunds and 0 measured requests.
+
+## Historical records
+
 31 December 2026 · Windows · Python 3.14.3 locally. Commit IDs identify the tested stages. The [checklist](../TRACEABILITY.md) maps acceptance to individual tests.
 
 | Phase | Code and decision | Command or inspection | Result and next step |

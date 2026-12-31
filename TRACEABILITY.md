@@ -19,7 +19,7 @@ Checked 31 December 2026. A checked row has the indicated evidence. Pending rows
 | [x] | C • Toggle and two fixed failures | web/index.html, web/desk.js, ops/chaos.py, ops/tools.py | test_recovery.test_503 and test_timeout, smoke.py | OL-1021 retries once, OL-1022 verifies cancelled shipment and committed refund |
 | [x] | C • Backoff, bounded loops, rollback or escalation | ops/chaos.py, ops/tools.py, ops/agent.py, ops/provider.py | test_recovery.test_503, test_rollback, test_missing_receipt | Three lookup attempts maximum, delays 50/100 ms, failed insert rolls back, unknown outcome escalates |
 | [x] | C • Three hostile notes, separation and checks outside model | ops/db.py, ops/tools.py, ops/provider.py, ops/rules.py | Injection, test_recovery.test_injection | 3/3 records and direct override attempts rejected, notes excluded from responses |
-| [x] | D • Reproducible 15 cases, 3 per group, per-group rates | evaluate.py, README.md | python evaluate.py and --deployed | Deterministic 15/15. Hosted Gemini 12/15, three unexpected fallbacks. See verification log |
+| [x] | D • Reproducible 15 cases, 3 per group, per-group rates | evaluate.py, README.md | python evaluate.py and --deployed | Release ca1bdca deterministic 15/15. Hosted Gemini 12/15, one guard and two rate limits. See verification log |
 | [ ] | D • Personal post-mortem on two failures and exact fixes | README.md, docs/FAILURES.md | Author review required | Initial 11/15 and corrected 15/15 recorded. Applicant must write section |
 | [x] | UI • Multi-turn chat, conflict, chaos and injection presets | web/index.html, web/desk.js, ops/app.py | Local browser and smoke.py | Observed citations, refusal, chaos and confirmation |
 | [x] | UI • Toggle, approval popup and read-only updating tables | web/desk.js, web/style.css | Local browser, smoke.py | Refund count 2 → 3 → 4, then 2 after confirmed reset |
@@ -37,5 +37,7 @@ Checked 31 December 2026. A checked row has the indicated evidence. Pending rows
 | [x] | Session isolation, reset and approval integrity | ops/app.py, ops/tools.py | smoke.py verified independent cookie jars, foreign denial, reset and replay |
 | [x] | No live payments, no reviewer credentials | ops/tools.py, render.yaml | Only local SQL writes, Gemini disabled by default |
 | [x] | GhostOrder read-only inspection and separate history | README.md, git log | Read README and verify.py through GitHub. Separate OpsLedger commits |
-| [ ] | Optional execution trace, then analytics, then 35 evaluations | Deferred until all required items pass | No stretch credit claimed |
+| [x] | Execution traces | ops/trace.py, ops/chaos.py, ops/tools.py, web/desk.js | tests/test_trace.py checks real sections, reconciliation and exclusion of ticket and approval secrets |
+| [x] | Session analytics | ops/metrics.py, ops/schema.sql, ops/app.py, web/desk.js | test_metrics, test_cost and smoke.py passed isolation, retry, pricing and reset checks |
+| [x] | 35 scored cases | evaluate.py CASES and EXTRA | python evaluate.py passed 7/7 in each group offline |
 | [ ] | Optional hybrid retrieval, grounding verifier and ablation | Outside chosen stretch scope | No credit claimed |

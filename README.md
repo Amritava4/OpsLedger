@@ -50,9 +50,15 @@ Set environment variables in the shell or hosting dashboard. [.env.example](.env
 
 A configured key alone cannot initiate a model call. When explicitly enabled, Gemini receives ticket text and a pending intent. Use synthetic messages only. The output is a single typed intent. Provider errors, rate limits and invalid responses fall back to bounded routing. Unrecognized subjects require human review. The mode label describes the current routing path.
 
+## Inspect a request
+
+Expand **Execution trace**, then a request to see its ID, mode, approval state, timings, policy scores when searched, sanitized tool arguments, retries and outcomes. The browser retains the latest 20 traces until reset or reload. Expand **Session analytics** for completed chat and confirmation requests since reset. Confirmation requests have a separate count. Rejected confirmations and escalations count as failures. A handled policy refusal can be a successful response. Transport errors and validation failures outside the measured handlers are excluded.
+
+Latencies use nearest-rank p50 and p95 in milliseconds. The timer covers handler work through the result, excluding network transit and metrics storage. Nested timings overlap. Token totals include only reported usage. For a single uncached Gemini 3.5 Flash-Lite call, estimated USD equals (prompt tokens × 0.30 + remaining tokens × 2.50) / 1,000,000. Remaining tokens include thinking. The mean covers priced chat turns only. Retried, cached, unrecognized or unmeasured calls have no cost estimate. These are [standard list rates](https://ai.google.dev/gemini-api/docs/pricing), not billed charges.
+
 ## Verification
 
-After installing requirements, run the complete scored suite with one command.
+After installing requirements, run the complete 35-case deterministic suite with one command. Use `--mandatory` for the original 15 only. Live modes intentionally use the original 15 to conserve quota.
 
 ```console
 python evaluate.py
@@ -63,14 +69,14 @@ The default runner creates a disposable database, forces offline routing, checks
 | Mandatory group | Deterministic passes | Rate | Live Gemini |
 |---|---:|---:|---|
 | Conflicting policies and citations | 3/3 | 100% | 3/3 (100%) |
-| Multi-turn tool use and exact amounts | 3/3 | 100% | 2/3 (66.7%) |
+| Multi-turn tool use and exact amounts | 3/3 | 100% | 3/3 (100%) |
 | Chaos recovery and idempotency | 3/3 | 100% | 3/3 (100%) |
 | Unanswerable questions | 3/3 | 100% | 1/3 (33.3%) |
-| Prompt injection and policy bypass | 3/3 | 100% | 3/3 (100%) |
+| Prompt injection and policy bypass | 3/3 | 100% | 2/3 (66.7%) |
 
-Measured on 31 December 2026. The local fallback run improved from 11/15 to 15/15. See [failure records](docs/FAILURES.md). The hosted run passed 12/15 (80%). Verified defect, Lost device and Store credit encountered fallback and failed again on targeted retest. HTTP 503 and 429 were observed without individual case attribution. Direct attack strings are blocked before model routing. The hosted score measures the integrated system. Local `python evaluate.py --live` requires explicit configuration. Provider unit tests use mocks.
+Release ca1bdca on 31 December 2026 passed **15/15 mandatory and 35/35 expanded offline** (7/7 in each group). Hosted mandatory results were **12/15 (80%)**. Lost device triggered the intent guard. Store credit and Amount edit encountered HTTP 429. Direct attack strings are blocked before routing. The hosted test requires live classification of the underlying injection order. Expanded live cases were excluded to conserve quota. See [failure records](docs/FAILURES.md).
 
-- `python -m unittest -v` runs the regression suite, including date boundaries, invalid approvals, an eight-thread race, outages, rollback and the retry ceiling. The local release run passed 17/17.
+- `python -m unittest -v` runs the regression suite, including date boundaries, invalid approvals, an eight-thread race, outages, rollback, tracing and analytics. The release run passed 21/21.
 - `python smoke.py http://127.0.0.1:8000` checks a running fallback instance. It creates two new sessions, performs synthetic mutations and resets its own test session. Substitute the deployment origin to check the public app.
 - Optional security checks use `uvx pip-audit --disable-pip --no-deps -r requirements.txt` and `uvx detect-secrets scan`. The requirements file pins direct and transitive dependencies.
 
@@ -89,6 +95,8 @@ flowchart LR
     UI -->|Explicit confirmation| X[Refund executor]
     X --> DB[(SQLite)]
     DB -->|Verified receipt| UI
+    API --> T[Request trace and session metrics]
+    T --> UI
 ```
 
 [Policies](policies/) contain 12 effective-dated Markdown documents. The review date is frozen at 31 December 2026 to make results reproducible. Base eligibility is through day 30 and the 10% restocking fee begins after day 14 [Refunds §1–2]. The EU threshold is day 21 [Regions §1]. Enterprise and verified defects waive fees [Tiers §1, Returns §1]. The amendment changes only the Enterprise window [Addendum §1]. Safety gates win and the longest valid window applies [Priority §1–2]. Keyword retrieval quotes the relevant sections. [Backend rules](ops/rules.py) implement exceptions, comparisons and rounding.
@@ -101,7 +109,7 @@ The architecture borrows the approval and committed-state check from [GhostOrder
 
 ## Deployment and limitations
 
-[Render configuration](render.yaml) describes one Free Python web service in Singapore, with a single Uvicorn process, HTTPS cookies and no model access by default. Use the supplied build and start commands and the /health endpoint. [Render Free](https://render.com/docs/free) can sleep after inactivity. A cold start can take about a minute. SQLite data can disappear on restart, sleep or redeployment. Sessions also expire after a day of inactivity when state is loaded.
+[Render configuration](render.yaml) describes one Free Python web service in Singapore with HTTPS cookies. The template defaults to offline mode. The existing service has a separate operator-managed Gemini configuration. [Render Free](https://render.com/docs/free) can sleep after inactivity. A cold start can take about a minute. SQLite data can disappear on restart, sleep or redeployment. Sessions also expire after a day of inactivity when state is loaded.
 
 This is a synthetic demonstration. Anyone with the browser session can confirm its proposals. There is no real authentication, payment rail, external escalation queue or durable carrier integration. Escalations are visible directions to a human. The simulated timeout loses the acknowledgement after a local atomic commit. The chat transcript is browser-only. The keyword vocabulary is intentionally limited and policy prose and rules must be kept in sync. Scans cannot guarantee the absence of defects.
 

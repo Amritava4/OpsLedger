@@ -1,5 +1,13 @@
 # OpsLedger interview guide
 
+## Explain the new panels
+
+Open Execution trace after a policy question. The retrieval score combines topic matches and word overlap. The addendum gets priority and the precedence section is included as context. A score is not a confidence probability. ops/trace.py records nested steps on a request-local ContextVar. Only explicitly selected fields are copied. Tool timings overlap, so use the outer request time for latency.
+
+Open Session analytics after a confirmation. ops/metrics.py saves counts and durations against the session, checking its reset generation before insertion. Sort durations and take the nearest rank for each percentile. A small sample makes p95 sensitive to one slow call. A confirmation has no model cost estimate. Missing usage stays unavailable.
+
+Practice explaining why a 429 goes directly to fallback, why a transient 503 can retry once, and why a lost refund acknowledgement requires reconciliation instead.
+
 ## Explain the system in a minute
 
 Walk through “Refund OL-1001”. The server resolves an order reference within a browser session. A read joins four tables. The rules see day 20, a Standard account and no verified defect. On 249,999 paise, the rounded 10% fee is 25,000 paise. The quote is 224,999 paise [Refunds §1, §2]. There is no write to the refund ledger until approval. The executor rechecks the exact offer under a SQLite write lock and reads back the committed result.
@@ -11,7 +19,7 @@ Walk through “Refund OL-1001”. The server resolves an order reference within
 | web/desk.js | The reply opens a native dialog. Confirm sends only IDs, a token, a request key and an explicit approval. The race preset uses Promise.allSettled, then counts returned ledger rows. |
 | ops/app.py | The server creates a random HttpOnly cookie. It checks the request header and JSON format. A separate reset key protects the session reset. |
 | ops/agent.py | A turn revokes older proposals. Missing IDs preserve an intent, and later turns can change it. A revision check rejects a superseded turn. |
-| ops/provider.py | A single optional Gemini request returns a validated intent. The model has no execution endpoint or amount field. Failure returns control to the bounded classifier. |
+| ops/provider.py | Optional Gemini classification returns a validated intent with at most one transient retry. The model has no execution endpoint or amount field. Failure returns control to the bounded classifier. |
 | ops/policy.py | Keyword matching selects document sections, checks dates and ranks by word overlap. The final answer quotes the text with section references. This is retrieval with an extractive response. |
 | ops/rules.py | The code reduces the order to blocked, refund or cancel+refund. Windows are inclusive and all money uses paise. |
 | ops/tools.py | Lookup exposes a quarantine flag instead of raw notes. Execution checks the snapshot and offer, then verifies the receipt. |

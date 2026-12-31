@@ -1,5 +1,13 @@
 # Evaluation evidence
 
+## Hosted reliability audit
+
+Final hosted results against ca1bdca were 12/15. In the targeted run Store credit triggered the intent guard. In the full run Lost device hit that guard, and Store credit and Amount edit hit HTTP 429. The guard rejects a model refund intent when the bounded classifier did not authorize proposing a refund. Rate limits trigger immediate fallback. The two runs do not establish a stable improvement or identify every historical cause.
+
+The new baseline against 46db2aa passed 11/15. Change order, 503, Timeout and Lost device encountered fallback. Verified defect and Store credit passed this time. Logs included timeouts and HTTP 503, but without request correlation the individual historical causes remain uncertain. Neither the case names nor fallback alone establish a provider fault.
+
+In ca1bdca, ops/provider.py gives classification a nine-second socket timeout and one retry after 500 ms for timeout or HTTP 502/503/504. A rate limit or invalid result falls back immediately. A model suggestion to promote a read to a refund remains blocked. tests/test_recovery.py verifies a recovered timeout and a single attempt on 429.
+
 The first deterministic run at commit `6e094cc` used `python evaluate.py` against temporary SQLite data. The original tests are preserved there. Compare with `git diff 6e094cc -- ops/agent.py ops/policy.py`. These are observed test facts for the author, separate from the personal README section.
 
 | Group | First run | After routing fixes |
