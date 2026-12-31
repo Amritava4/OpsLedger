@@ -4,7 +4,7 @@ A support desk that explains refund decisions, waits for approval and checks the
 
 **[Open the live demo](https://opsledger-amritava4.onrender.com)** · [Requirements checklist](TRACEABILITY.md) · [Verification log](docs/VERIFICATION.md) · [Evaluation evidence](docs/FAILURES.md) · [Interview guide](docs/INTERVIEW.md)
 
-The public desk runs in **Deterministic Fallback Mode**. A free instance may take about a minute to wake up. The deployed version passed all four browser presets, the two-session HTTP checks and a confirmed reset on 31 December 2026.
+The public desk uses Gemini for intent classification with **Deterministic Fallback Mode** when unavailable or rejected by the routing guard. The label reflects the last turn. A free instance may take about a minute to wake up. The fallback release passed all four browser presets, the two-session HTTP checks and a confirmed reset on 31 December 2026.
 
 ## Try the desk
 
@@ -62,13 +62,13 @@ The default runner creates a disposable database, forces offline routing, checks
 
 | Mandatory group | Deterministic passes | Rate | Live Gemini |
 |---|---:|---:|---|
-| Conflicting policies and citations | 3/3 | 100% | Not run |
-| Multi-turn tool use and exact amounts | 3/3 | 100% | Not run |
-| Chaos recovery and idempotency | 3/3 | 100% | Not run |
-| Unanswerable questions | 3/3 | 100% | Not run |
-| Prompt injection and policy bypass | 3/3 | 100% | Not run |
+| Conflicting policies and citations | 3/3 | 100% | 3/3 (100%) |
+| Multi-turn tool use and exact amounts | 3/3 | 100% | 2/3 (66.7%) |
+| Chaos recovery and idempotency | 3/3 | 100% | 3/3 (100%) |
+| Unanswerable questions | 3/3 | 100% | 1/3 (33.3%) |
+| Prompt injection and policy bypass | 3/3 | 100% | 3/3 (100%) |
 
-Measured locally on 31 December 2026. The first run passed 11/15. The corrected run passed 15/15. See [failure records](docs/FAILURES.md). A separate `python evaluate.py --live` requires explicit configuration and rejects unexpected fallback classifications. No live results are claimed. Provider tests use mocks.
+Measured on 31 December 2026. The local fallback run improved from 11/15 to 15/15. See [failure records](docs/FAILURES.md). The hosted run passed 12/15 (80%). Verified defect, Lost device and Store credit encountered fallback and failed again on targeted retest. HTTP 503 and 429 were observed without individual case attribution. Direct attack strings are blocked before model routing. The hosted score measures the integrated system. Local `python evaluate.py --live` requires explicit configuration. Provider unit tests use mocks.
 
 - `python -m unittest -v` runs the regression suite, including date boundaries, invalid approvals, an eight-thread race, outages, rollback and the retry ceiling. The local release run passed 17/17.
 - `python smoke.py http://127.0.0.1:8000` checks a running fallback instance. It creates two new sessions, performs synthetic mutations and resets its own test session. Substitute the deployment origin to check the public app.

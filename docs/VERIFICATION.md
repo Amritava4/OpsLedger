@@ -13,6 +13,10 @@
 | 7 · deferred | No stretch functionality included | Mandatory release gate | Author post-mortem still pending. Continue with mandatory publication. |
 | 8 · e458738 → 5bf4c19 | GitHub and Render release. Additional follow-up tests cover malformed targets and pending qualifiers. | python -m unittest -v, python evaluate.py, node --check web/desk.js | Two additional regressions failed then passed. Final regression 17/17 and deterministic evaluation 15/15. Anonymous GitHub HTTP 200. |
 
+## Hosted Gemini follow-up
+
+After the original fallback release, the operator configured Gemini privately on Render. Commit 46db2aa returned LLM Mode. On 31 December 2026, python evaluate.py --deployed passed 12/15 with group totals 3, 2, 3, 1 and 3. Verified defect, Lost device and Store credit fell back on both the full run and targeted retest. Sanitized diagnostics showed HTTP 503 and later 429. These cannot be attributed individually. No fallback was counted as a live classification. The following records describe the earlier fallback build.
+
 ## Public release
 
 [OpsLedger](https://opsledger-amritava4.onrender.com) runs the application code at [5bf4c19](https://github.com/Amritava4/OpsLedger/commit/5bf4c19857413652dcd38c4af9d1063c4fd18609) on one Render Free instance in Singapore. Automatic deployment is disabled. Documentation-only commits do not restart the service. The selected Python version is 3.14.10. Gemini is disabled and no model secret was transferred.
