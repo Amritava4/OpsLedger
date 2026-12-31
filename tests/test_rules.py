@@ -14,6 +14,33 @@ def decide(age, on=AS_OF, **changes):
 
 
 class Policies(unittest.TestCase):
+    def test_conversational_policy_questions(self):
+        for question, topic in [
+            ("Hi, could you please explain your refund policy?", "refund policy"),
+            ("I'd like to know how long I have to request a refund.", "refund"),
+            ("How long does the warranty last?", "warranty"),
+            ("Can you tell me what your warranty covers?", "warranty"),
+            ("Could you clarify the refund window for Enterprise customers?", "Enterprise refund window"),
+            ("I'm wondering how Enterprise refunds work.", "Enterprise refunds"),
+            ("Are there any special refund rules for EU customers?", "EU refund rules"),
+            ("Hello, what's your regional fee policy? Thanks!", "regional fee policy"),
+        ]:
+            with self.subTest(question=question):
+                self.assertTrue(search(topic))
+                self.assertCountEqual(search(question), search(topic))
+
+    def test_conversational_unknowns(self):
+        for question in [
+            "Could you explain your refund policy for stolen phones?",
+            "Does your warranty cover water damage?",
+            "I'd like to know about Enterprise discounts.",
+            "Are there any special refund rules for Brazil?",
+            "Hi, could you please clarify your policy?",
+            "Could you explain the refund for OL-1001?",
+        ]:
+            with self.subTest(question=question):
+                self.assertEqual(answer(question), UNKNOWN)
+
     def test_date(self):
         before = date(2026, 9, 30)
         self.assertNotIn("Addendum §1", search("enterprise", before))

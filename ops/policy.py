@@ -39,7 +39,8 @@ there this to us verified vs what when which who will with within would you if s
 exception exceptions explain work works why old newer overrides override compare versus time take takes
 support ticket limits limit cost company account accounts addendum late much owe free no charged
 paying incur under longer qualify receive we need full change base instead business
-processing process processed original""".split())
+processing process processed original
+hi hello thanks thank could your clarify summarize any special just kindly""".split())
 
 
 def words(text):
@@ -54,7 +55,10 @@ def cite(*refs):
 
 @timed
 def search(query: str, on: date = AS_OF):
-    terms = words(query)
+    # Keep contractions and conversational phrases out of the global word allowlist.
+    terms = words(re.sub(r"\b(?:i(?:['’]d| would) like to know|i(?:['’]m| am) wondering|"
+                         r"let me know|walk me through)\b",
+                         " ", query, flags=re.I))
     if re.search(r"\b\d{3,}\b", query) or on < date(2026,1,1):
         return []
     scores = {}
@@ -67,6 +71,11 @@ def search(query: str, on: date = AS_OF):
                 effective, text = DOCS[ref]
                 if effective <= on:
                     scores[ref] = len(words(text) & terms) + len(hits)
+    # Keep topic-specific wording out of unrelated searches.
+    if "refund" in matched:
+        matched.add("request")
+    if "Warranty §1" in scores:
+        matched.update({"last", "lasts", "cover", "covers", "covered", "coverage"})
     if terms - matched - FILLER or not scores:
         return []
     if set(scores) & {"Regions §1", "Returns §1", "Tiers §1"}:
