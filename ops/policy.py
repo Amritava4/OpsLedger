@@ -53,6 +53,19 @@ def cite(*refs):
     return " ".join(f"[{r}]" for r in dict.fromkeys(refs))
 
 
+def refund_timing(terms):
+    """Separate time to receive funds from the deadline to request them."""
+    if not terms & {"refund", "refunds"}:
+        return False
+    if terms & {"request", "apply", "window", "eligible", "eligibility"}:
+        return False
+    if terms & {"arrive", "reach", "credited", "processing", "timeline"}:
+        return True
+    if terms & {"when", "soon"}:
+        return bool(terms & {"receive", "expect", "processed"} or {"will", "get"} <= terms)
+    return bool(terms & {"long", "days", "time"} and terms & {"take", "takes", "receive", "processed"})
+
+
 @timed
 def search(query: str, on: date = AS_OF):
     # Keep contractions and conversational phrases out of the global word allowlist.
@@ -72,8 +85,18 @@ def search(query: str, on: date = AS_OF):
                 if effective <= on:
                     scores[ref] = len(words(text) & terms) + len(hits)
     # Keep topic-specific wording out of unrelated searches.
+    if refund_timing(terms) and DOCS["Payments §2"][0] <= on:
+        # Replace generic refund matches only for a payment-only question.
+        if matched <= {"refund", "refunds", "payment", "payments", "method", "posted", "credited"}:
+            scores.clear()
+        scores["Payments §2"] = max(scores.values(), default=0) + 1
+        matched.update({"arrive", "reach", "timeline", "soon", "expect"})
     if "refund" in matched:
         matched.add("request")
+    if matched & {"return", "returns", "warranty"}:
+        matched.update({"product", "products"})
+    if "warranty" in matched:
+        matched.update({"valid", "duration", "months", "month"})
     if "Warranty §1" in scores:
         matched.update({"last", "lasts", "cover", "covers", "covered", "coverage"})
     if terms - matched - FILLER or not scores:

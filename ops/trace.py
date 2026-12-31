@@ -64,8 +64,12 @@ def observe(fn, sid, command):
         if not isinstance(result,dict):
             result = result.model_dump()
         status = result.get("state","answered")
+        # A policy quote can describe escalation without escalating this ticket.
+        sections = next((step["outcome"] for step in trace["steps"] if step["step"] == "search"), None)
         if result.get("proposal"):
             status = "pending"
+        elif sections is not None:
+            status = "answered" if sections else "escalated"
         elif "escalate" in result["text"].lower():
             status = "escalated"
         trace.update(mode=result.get("mode","Confirmed action"),status=status,

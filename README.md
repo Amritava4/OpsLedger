@@ -52,7 +52,7 @@ A configured key alone cannot initiate a model call. When explicitly enabled, Ge
 
 ## Inspect a request
 
-Expand **Execution trace**, then a request to see its ID, mode, approval state, timings, policy scores when searched, sanitized tool arguments, retries and outcomes. The browser retains the latest 20 traces until reset or reload. Expand **Session analytics** for completed chat and confirmation requests since reset. Confirmation requests have a separate count. Rejected confirmations and escalations count as failures. A handled policy refusal can be a successful response. Transport errors and validation failures outside the measured handlers are excluded.
+Expand **Execution trace**, then a request to see its ID, mode, approval state, timings, policy scores when searched, sanitized tool arguments, retries and outcomes. The browser retains the latest 20 traces until reset or reload. Expand **Session analytics** for completed chat and confirmation requests since reset. Confirmation requests have a separate count. Rejected confirmations and escalations count as failures. A cited policy answer counts as answered even when the quoted section describes an escalation. Transport errors and validation failures outside the measured handlers are excluded.
 
 Latencies use nearest-rank p50 and p95 in milliseconds. The timer covers handler work through the result, excluding network transit and metrics storage. Nested timings overlap. Token totals include only reported usage. For a single uncached Gemini 3.5 Flash-Lite call, estimated USD equals (prompt tokens × 0.30 + remaining tokens × 2.50) / 1,000,000. Remaining tokens include thinking. The mean covers priced chat turns only. Retried, cached, unrecognized or unmeasured calls have no cost estimate. These are [standard list rates](https://ai.google.dev/gemini-api/docs/pricing), not billed charges.
 
@@ -84,7 +84,7 @@ The default runner creates a disposable database, forces offline routing, checks
 
 Release fe6f49e on 31 December 2026 passed **15/15 mandatory and 35/35 expanded offline** (7/7 in each group). The [single complete paced hosted run](docs/runs/complete.txt) passed **15/15 strict and 15/15 functional** at 5 RPM. Gemini supplied all 20 classifications in 22 attempts. A 503 and a timeout each recovered on one retry. No fallback cases occurred, so fallback recovery is N/A. The [separate targeted run](docs/runs/targeted.txt) passed 3/3. The previous release scored 12/15. These are observed results, not a guarantee of future provider availability. Direct attack strings are blocked before routing. The hosted test requires live classification of the underlying injection order. Expanded live cases were excluded to conserve quota. See [failure records](docs/FAILURES.md).
 
-- `python -m unittest -v` runs the regression suite, including date boundaries, invalid approvals, an eight-thread race, outages, rollback, tracing and analytics. The suite passed 32/32 after the [policy paraphrase fix](docs/VERIFICATION.md). A separate mocked outage test confirmed that 15 functionally successful fallback cases earn zero strict live passes.
+- `python -m unittest -v` runs the regression suite, including date boundaries, invalid approvals, an eight-thread race, outages, rollback, tracing and analytics. The suite passed 36/36 after the [policy timing and analytics fixes](docs/VERIFICATION.md). A separate mocked outage test confirmed that 15 functionally successful fallback cases earn zero strict live passes.
 - `python smoke.py http://127.0.0.1:8000` checks a running local fallback instance. It creates two new sessions, performs synthetic mutations and resets its own test session. This check expects fallback mode. For the Gemini-enabled public service use the paced hosted command above.
 - Optional security checks use `uvx pip-audit --disable-pip --no-deps -r requirements.txt` and `uvx detect-secrets scan`. The requirements file pins direct and transitive dependencies.
 
@@ -125,7 +125,7 @@ Implementation references include [SQLite write transactions](https://www.sqlite
 
 ## Personal post-mortem
 
-### 1. Misinterpretation of Customer Intent 
+### 1. Misinterpretation of Customer Intent
 During testing, Gemini incorrectly interpreted the customer’s question as  “Can I get a refund if my phone was stolen?” – as an instruction to request a refund rather than a general policy enquiry. Fortunately, a backend safety check called an 'intent guard' checked Gemini’s response and stopped it from suggesting a refund. However, the test did fail.
 
 I improved Gemini’s information by adding examples to assist Gemini. Furthermore, I limited Gemini’s options (based on the customer’s question) using a JSON schema (in ops/provider.py). As a result of making these changes, the previously failing test  passed.
@@ -135,10 +135,10 @@ I improved Gemini’s information by adding examples to assist Gemini. Furthermo
 AI may misinterpret customers’ questions. Financial transactions should therefore be checked (using back-end rules) and approved (by a person) prior to being processed.
 
 ### 2. Gemini API
-   
+
 Two tests failed whilst evaluating my application using Gemini as the API. Gemini returned ‘Too Many Requests’ (HTTP 429) errors. Whilst my application still worked (using a ‘deterministic’ fallback method), the score for Gemini’s evaluation of my application fell to 12/15.
 
-	I introduced request pacing of five evaluation requests per minute to Gemini’s API and defined both a limit and ‘exponential back-off’ to manage any short-term problems with Gemini’s API. Furthermore, I separated the results from evaluating my application from those obtained from evaluating my application using Gemini. This enabled me to analyse my application’s performance.
+I introduced request pacing of five evaluation requests per minute to Gemini’s API and defined both a limit and ‘exponential back-off’ to manage any short-term problems with Gemini’s API. Furthermore, I separated the results from evaluating my application from those obtained from evaluating my application using Gemini. This enabled me to analyse my application’s performance.
 
 After making these changes, my application achieved a score of 15/15 (with no fallbacks occurring).
 
@@ -146,4 +146,4 @@ After making these changes, my application achieved a score of 15/15 (with no fa
 
 External APIs can fail even if my application works correctly. I learnt that it is important to control requests to external APIs and implement suitable methods to re-attempt such requests. A suitable fallback method should also be implemented.
 
- Evidence is in [docs/FAILURES.md](docs/FAILURES.md)._
+Evidence is in [docs/FAILURES.md](docs/FAILURES.md).

@@ -6,6 +6,30 @@ from .test_db import Sandbox
 
 
 class Trace(Sandbox):
+    def test_policy_quotes_vs_actual_escalations(self):
+        from ops import db, metrics
+        with db.transaction(False) as conn:
+            key = conn.execute("SELECT reset_key FROM sessions WHERE sid='a'").fetchone()[0]
+        for question, expected in [
+            ("How long does the warranty last?", "answered"),
+            ("How long does shipping take?", "answered"),
+            ("What is the fraud hold policy?", "answered"),
+            ("Does my warranty cover theft?", "escalated"),
+            ("Refund OL-1017", "escalated"),
+            ("Refund OL-1026", "escalated"),
+        ]:
+            with self.subTest(question=question):
+                reply = observe(respond, "a", Turn(message=question))
+                self.assertIn("Escalate", reply["text"])
+                self.assertIsNone(reply["proposal"])
+                metrics.save("a", key, reply["trace"])
+                self.assertEqual(reply["trace"]["status"], expected)
+        with db.transaction(False) as conn:
+            data = metrics.summary(conn, "a")
+        self.assertEqual(data["successful"], 3)
+        self.assertEqual(data["failed"], 3)
+        self.assertEqual(data["escalations"], 3)
+
     def test_cost(self):
         from ops import db,metrics
         with db.transaction(False) as conn:

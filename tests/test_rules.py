@@ -14,6 +14,57 @@ def decide(age, on=AS_OF, **changes):
 
 
 class Policies(unittest.TestCase):
+    def test_refund_payment_timing(self):
+        for question in [
+            "How long does a refund take?",
+            "How many business days do refunds take?",
+            "When will my refund arrive?",
+            "When will I receive my refund?",
+            "How soon can I expect my refund?",
+            "What is the refund timeline?",
+            "How long does it take to process a refund?",
+            "What is the refund processing time?",
+            "When will my refund be credited?",
+            "How long does a posted refund take to reach my original payment method?",
+        ]:
+            with self.subTest(question=question):
+                self.assertEqual(search(question), ["Payments §2"])
+                self.assertIn("5–7 business days", answer(question))
+        mixed = search("How long does a refund take and what is the restocking fee?")
+        self.assertIn("Payments §2", mixed)
+        self.assertIn("Refunds §2", mixed)
+
+    def test_policy_duration_and_deadlines(self):
+        for question in [
+            "How long is the warranty valid for?",
+            "What is the warranty duration?",
+            "How many months does the product warranty last?",
+        ]:
+            with self.subTest(question=question):
+                self.assertEqual(search(question), ["Warranty §1"])
+                self.assertIn("12-month", answer(question))
+        for question in [
+            "How many days do I have to return a product?",
+            "How long do I have to request a refund?",
+            "When can I get a refund?",
+            "How long is the refund window?",
+        ]:
+            with self.subTest(question=question):
+                self.assertCountEqual(search(question), ["Refunds §1", "Refunds §2"])
+
+    def test_timing_abstention(self):
+        for question in [
+            "How long does a crypto refund take?",
+            "When will my refund arrive on a gift card?",
+            "How long is the warranty valid for water damage?",
+            "How many days do I have to return a custom product?",
+            "When will my refund for OL-1001 arrive?",
+            "How long does it take?",
+        ]:
+            with self.subTest(question=question):
+                self.assertEqual(answer(question), UNKNOWN)
+        self.assertFalse(search("How long does a refund take?", date(2025, 12, 31)))
+
     def test_conversational_policy_questions(self):
         for question, topic in [
             ("Hi, could you please explain your refund policy?", "refund policy"),
