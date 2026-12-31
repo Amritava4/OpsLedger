@@ -14,6 +14,7 @@ from .provider import Intent, FALLBACK, route
 class Turn(Strict):
     message: str = Field(min_length=1, max_length=500)
     chaos: bool = False
+    eval_rpm: int | None = Field(default=None,ge=1,le=600)
 
 
 class Pending(Strict):
@@ -45,6 +46,10 @@ def classify(text: str, pending: str | None, supplied: bool) -> Intent:
         return "lookup"
     if re.search(r"\b(eligible|eligibility|quote|how much|can i|can we)\b", text):
         return "eligibility"
+    if supplied and text.strip() in ("what about","what about?"):
+        return "lookup"
+    if "?" in text or re.match(r"^(could|would|should|will|may|can|do|is|what|how)\b",text):
+        return "eligibility" if supplied else "policy"
     if re.search(r"\b(refund|return|cancel and refund)\b", text):
         return "refund"
     if supplied and re.fullmatch(r"[\s.,!#]*(?:(?:it is|order|actually|instead|use|please|switch to|what about)\s*)*", text):
@@ -73,7 +78,7 @@ def respond(sid: str, turn: Turn):
     pending = Pending.model_validate_json(session["pending"]) if session["pending"] else None
     prior = pending.intent if pending else None
     baseline = classify(stripped, prior, bool(ids))
-    intent, result["mode"] = route(text, prior, baseline)
+    intent, result["mode"] = route(text, prior, baseline, turn.eval_rpm)
     if baseline == "policy" and intent in ("eligibility","refund"):
         intent, result["mode"] = "policy", FALLBACK
     if intent in ("unknown", "policy"):

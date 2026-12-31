@@ -1,5 +1,9 @@
 """Run the 15 scored cases against the actual orchestrator and a disposable SQL ledger."""
 import os
+import argparse
+import time
+import json
+from collections import Counter
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from tempfile import TemporaryDirectory
@@ -70,7 +74,27 @@ def changes(sid):
         return [tuple(row) for row in rows]
 
 
-def run_case(group, case, live, remote=None):
+class Schedule:
+    """Reserve the next slot after the last response, including any server retries."""
+    def __init__(self,rpm):
+        self.rpm = rpm
+        self.next = 0
+        self.daily = False
+
+    def wait(self):
+        if self.daily:
+            raise RuntimeError("Daily quota exhausted. No further model requests.")
+        time.sleep(max(0,self.next-time.monotonic()))
+
+    def complete(self,steps):
+        self.next = time.monotonic()+60/self.rpm
+        for step in steps:
+            if step["step"]=="fallback":
+                self.daily |= step["reason"]=="HTTP 429 daily quota"
+                self.next = max(self.next,time.monotonic()+min(90,step.get("minimum_wait") or 0))
+
+
+def run_case(group, case, live, remote=None, schedule=None, turns_log=None):
     if remote:
         from smoke import Desk
         from ops.tools import Receipt
@@ -96,11 +120,25 @@ def run_case(group, case, live, remote=None):
             return refund_executor(sid,req)
 
     def ask(message, chaos=False, guard=False):
-        turn = Turn(message=message, chaos=chaos)
-        result = desk.api("chat",turn.model_dump()) if remote else respond(sid,turn)
+        from ops.trace import observe
+        if schedule and not guard:
+            schedule.wait()
+        turn = Turn(message=message, chaos=chaos,eval_rpm=schedule.rpm if schedule else None)
+        result = desk.api("chat",turn.model_dump()) if remote else observe(respond,sid,turn)
         if live and not guard:
-            reasons = [s["reason"] for s in result.get("trace",{}).get("steps",[]) if s["step"]=="fallback"]
-            check(result["mode"] == "LLM Mode", f"No live classification. {reasons}")
+            steps = result["trace"]["steps"]
+            calls = [s for s in steps if s["step"]=="gemini"]
+            record = dict(mode=result["mode"], attempts=len(calls),
+                          available=sum(c["outcome"]=="ok" for c in calls),
+                          retries=max(0,len(calls)-1),
+                          diagnostics=[s for s in steps if s["step"] in
+                                       ("classification","provider failure","fallback")])
+            if schedule:
+                schedule.complete(steps)
+            if turns_log is not None:
+                turns_log.append(record)
+            else:
+                check(result["mode"]=="LLM Mode",record)
         check(not ledger(), "Write before approval")
         return result
 
@@ -181,38 +219,62 @@ def run_case(group, case, live, remote=None):
 
 
 def main():
-    remote = "https://opsledger-amritava4.onrender.com" if sys.argv[1:] == ["--deployed"] else None
-    live = bool(remote) or sys.argv[1:] == ["--live"]
-    if sys.argv[1:] and not live and sys.argv[1:]!=["--mandatory"]:
-        sys.exit("Usage: python evaluate.py [--live | --deployed]")
-    if live and not remote and (os.getenv("OPS_ENABLE_GEMINI")!="1" or not os.getenv("GEMINI_API_KEY")):
-        sys.exit("Live mode requires explicit opt-in and a configured free-tier key.")
+    parser = argparse.ArgumentParser()
+    mode = parser.add_mutually_exclusive_group()
+    for flag in ("deployed","live","mandatory"):
+        mode.add_argument("--"+flag, action="store_true")
+    parser.add_argument("--rpm",type=int,default=5)
+    parser.add_argument("--targeted",action="store_true")
+    args = parser.parse_args()
+    if not 1 <= args.rpm <= 600:
+        parser.error("RPM must be in 1..600")
+    live = args.deployed or args.live
+    remote = "https://opsledger-amritava4.onrender.com" if args.deployed else None
+    if args.live and (os.getenv("OPS_ENABLE_GEMINI")!="1" or not os.getenv("GEMINI_API_KEY")):
+        parser.error("Local live mode requires opt-in and a configured free-tier key")
     os.environ["LLM_PROVIDER"] = "gemini" if live else "off"
-    print("Gemini live classification" if live else "Deterministic Fallback Mode")
-    failures = 0
+    schedule = Schedule(args.rpm) if live else None
+    print(f"Live classification at {args.rpm} RPM" if live else "Deterministic Fallback Mode")
+    counts = Counter()
     with TemporaryDirectory() as tmp:
         os.environ["OPS_DB"] = tmp+"/eval.db"
         db.initialize()
-        mandatory = 0
-        expanded = not live and "--mandatory" not in sys.argv
         for group, original in CASES.items():
-            cases = original + (EXTRA[group] if expanded else [])
-            passed = 0
+            cases = original if live or args.mandatory or args.targeted else original+EXTRA[group]
+            if args.targeted:
+                cases = [c for c in cases if c[0] in ("Lost device","Amount edit","Store credit")]
+            if not cases:
+                continue
+            passed = functional = 0
             for case in cases:
+                logs = []
+                ok = True
                 try:
-                    run_case(group, case, live, remote)
+                    run_case(group,case,live,remote,schedule,logs)
                 except Exception as exc:
-                    print("  FAIL", case[0], type(exc).__name__, str(exc))
-                    failures += 1
-                else:
-                    passed += 1
-                    mandatory += int(case in original)
-                    print("  PASS",case[0])
-            print(f"{group}: {passed}/{len(cases)} ({100*passed/len(cases):.1f}%)")
-    print(f"Mandatory {mandatory}/15")
-    if expanded:
-        print(f"Expanded {35-failures}/35")
-    return int(bool(failures))
+                    ok = False
+                    print("Assertion or transport failure",case[0],type(exc).__name__,str(exc) if isinstance(exc,AssertionError) else "")
+                fallback = any(t["mode"]!="LLM Mode" for t in logs)
+                strict = ok and (not live or (bool(logs) and not fallback and all(t["available"] for t in logs)))
+                passed += strict
+                functional += ok
+                counts.update(total=1,strict=int(strict),functional=int(ok),fallback=int(fallback),
+                              recovered=int(fallback and ok),mandatory=int(strict and case in original))
+                print(case[0],"PASS" if strict else "FAIL","functional",ok)
+                for turn in logs:
+                    counts.update({k:turn[k] for k in ("attempts","available","retries")})
+                    print(json.dumps(turn))
+            print(f"{group}: {passed}/{len(cases)} ({100*passed/len(cases):.1f}%) functional {functional}/{len(cases)}")
+    n = counts["total"]
+    if not args.targeted:
+        print("Mandatory",counts["mandatory"],"/15")
+    def rate(passed,total):
+        return f"{passed}/{total} ({100*passed/total:.1f}%)" if total else "N/A"
+    print("Strict" if live else "Offline",rate(counts["strict"],n),"Functional",rate(counts["functional"],n))
+    if live:
+        print("Valid classifications/attempts",counts["available"],"/",counts["attempts"],"Retries",counts["retries"])
+        print("Fallback recovery",rate(counts["recovered"],counts["fallback"]))
+    return int(counts["strict"]!=n)
 
 
 if __name__ == "__main__":
