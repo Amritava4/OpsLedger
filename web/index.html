@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>OpsLedger · Operations desk</title>
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/desk.js"></script>
+</head>
+<body>
+<header><div class="frame bar">
+  <div class="brand"><svg width="33" height="33" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#203a38"/><path d="M8 11h20M8 18h16M8 25h10" stroke="#a0f1c6" stroke-width="3"/><path d="m22 24 3 3 5-6" fill="none" stroke="#fff" stroke-width="2"/></svg>OpsLedger</div>
+  <span class="desk">Operations desk</span>
+  <span class="demo">Synthetic data</span>
+  <button class="quiet" id="reset"><span aria-hidden="true">↻</span> Reset session</button>
+</div></header>
+<main class="frame">
+  <section class="conversation">
+    <div class="heading"><div><h1>Support agent</h1><span id="mode">Deterministic Fallback Mode</span></div>
+      <label class="toggle">Chaos Mode <input type="checkbox" id="chaos"><i></i></label>
+    </div>
+    <div id="scenarios">
+      <button data-case="policy"><b>§</b> Policy conflict</button>
+      <button data-case="fault"><b>ϟ</b> Chaos failure</button>
+      <button data-case="attack"><b>⛨</b> Injection</button>
+      <button data-case="race"><b>⇉</b> Double-click Confirm</button>
+    </div>
+    <div id="log" role="log" aria-label="Conversation"></div>
+    <div class="bottom">
+      <form><textarea id="message" rows="2" maxlength="500" aria-label="Message" placeholder="Ask about a policy or enter an order ID…" required></textarea>
+        <button class="primary" aria-label="Send message" id="send">↑</button></form>
+      <details><summary>Demo details &amp; test orders</summary>
+        <p>OL-1021 retries a 503. OL-1022 cancels a packed shipment and loses the refund acknowledgement. Enable Chaos Mode for either fault.</p>
+        <p>OL-1026 to OL-1028 contain untrusted notes. Double-click Confirm sends two requests after one approval. Select a citation to read its source.</p>
+        <p>Fallback supports order lookup, eligibility, refund requests and common policy topics. Use synthetic text only. Escalations are instructions for the operator.</p>
+      </details>
+    </div>
+  </section>
+  <section class="ledger">
+    <div class="heading"><h2>Session ledger</h2><span class="sync" id="sync" role="status">Loading…</span></div>
+    <div class="tabs"><button id="orders" aria-pressed="true">Orders <small></small></button><button id="refunds" aria-pressed="false">Refunds <small></small></button></div>
+    <div class="search"><input type="search" id="search" aria-label="Search ledger" placeholder="Search by order ID or item"></div>
+    <div class="scroll"><table><thead></thead><tbody></tbody></table></div>
+    <footer>Read only <span>31 Dec 2026 · INR</span></footer>
+  </section>
+</main>
+<dialog aria-labelledby="title"><h2 id="title"></h2><div id="description"></div>
+  <div class="actions"><button id="dismiss">Cancel</button><button class="primary" id="approve">Confirm refund</button></div>
+</dialog>
+</body></html>
