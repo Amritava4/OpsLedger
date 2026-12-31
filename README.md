@@ -2,7 +2,9 @@
 
 A support desk that explains refund decisions, waits for approval and checks the committed ledger before it reports success. All orders and payments are synthetic. The demo never contacts a payment processor.
 
-[Requirements checklist](TRACEABILITY.md) · [Evaluation evidence](docs/FAILURES.md) · [Interview guide](docs/INTERVIEW.md)
+**[Open the live demo](https://opsledger-amritava4.onrender.com)** · [Requirements checklist](TRACEABILITY.md) · [Verification log](docs/VERIFICATION.md) · [Evaluation evidence](docs/FAILURES.md) · [Interview guide](docs/INTERVIEW.md)
+
+The public desk runs in **Deterministic Fallback Mode**. A free instance may take about a minute to wake up. The deployed version passed all four browser presets, the two-session HTTP checks and a confirmed reset on 31 December 2026.
 
 ## Try the desk
 
@@ -68,7 +70,7 @@ The runner creates a disposable database, forces offline routing, checks output 
 
 Measured locally on 31 December 2026. The first run passed 11/15. The corrected run passed 15/15. See [failure records](docs/FAILURES.md). A separate `python evaluate.py --live` requires explicit configuration and rejects unexpected fallback classifications. No live results are claimed. Provider tests use mocks.
 
-- `python -m unittest -v` runs the regression suite, including date boundaries, invalid approvals, an eight-thread race, outages, rollback and the retry ceiling.
+- `python -m unittest -v` runs the regression suite, including date boundaries, invalid approvals, an eight-thread race, outages, rollback and the retry ceiling. The local release run passed 17/17.
 - `python smoke.py http://127.0.0.1:8000` checks a running fallback instance. It creates two new sessions, performs synthetic mutations and resets its own test session. Substitute the deployment origin to check the public app.
 - Optional security checks use `uvx pip-audit --disable-pip --no-deps -r requirements.txt` and `uvx detect-secrets scan`. The requirements file pins direct and transitive dependencies.
 

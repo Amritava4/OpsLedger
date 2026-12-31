@@ -13,7 +13,7 @@ Checked 31 December 2026. A checked row has the indicated evidence. Pending rows
 | [x] | B • Real database with 25+ orders, accounts, shipments, previous refunds | ops/db.py, ops/schema.sql | test_db.test_seed, smoke.py | 30 orders, 30 accounts, 30 shipments, 2 existing refunds per isolated session |
 | [x] | B • Three typed tools | ops/tools.py, ops/rules.py | test_tools.test_isolation_and_snapshot, smoke.py | Strict validation rejects submitted amounts and invalid approval payloads |
 | [x] | B • Windows, tiers and money in code | ops/rules.py | test_rules.py, Memory and maths | Inclusive boundaries, integer rounding, four claim states and 3/3 money cases |
-| [x] | B • Missing information and changed intent | ops/agent.py, ops/schema.sql | test_tools.test_memory, Memory and maths | Follow-up ID and target changes verified |
+| [x] | B • Missing information and changed intent | ops/agent.py, ops/schema.sql | test_tools.test_memory, test_pending_qualifiers, test_wrong_order_does_not_retarget, Memory and maths | Follow-up ID, qualified requests and target changes verified |
 | [x] | B • Human confirmation before mutations | web/desk.js, ops/app.py, ops/tools.py | smoke.py, test_tools.test_expiry and test_memory | No pre-approval writes, stale or foreign proposals rejected, reset key single-use |
 | [x] | B • Idempotency and concurrent duplicate protection | ops/schema.sql, ops/tools.py, web/desk.js | test_tools.test_race, smoke.py, browser Double-click Confirm | One row after eight racing calls with mixed keys and after two concurrent HTTP calls |
 | [x] | C • Toggle and two fixed failures | web/index.html, web/desk.js, ops/chaos.py, ops/tools.py | test_recovery.test_503 and test_timeout, smoke.py | OL-1021 retries once, OL-1022 verifies cancelled shipment and committed refund |
@@ -26,7 +26,7 @@ Checked 31 December 2026. A checked row has the indicated evidence. Pending rows
 | [x] | Rules • No credentials, dependency pins, example environment | .gitignore, .env.example, requirements.txt | detect-secrets, Git history pattern scan, pip-audit | No current findings after dummy replacement. No known dependency vulnerabilities reported |
 | [x] | Rules • Explainability and live extension preparation | docs/INTERVIEW.md | File map and four practice exercises | Guide provided. Interview performance is applicant-owned |
 | [x] | Submission • Public GitHub URL | [Git main](https://github.com/Amritava4/OpsLedger) and README.md | Anonymous GitHub access | HTTP 200, private flag false and main SHA matched local HEAD at publication |
-| [ ] | Submission • Public app on allowed host, no login, install or reviewer key | render.yaml, ops/app.py, web/ | Anonymous HTTP and browser checks | Pending deployment |
+| [x] | Submission • Public app on allowed host, no login, install or reviewer key | [Render Free](https://opsledger-amritava4.onrender.com), render.yaml, ops/app.py, web/ | Anonymous HTTP and [browser checks](docs/VERIFICATION.md) | All four presets and both session tests passed on 5bf4c19 |
 | [ ] | Submission • Two links in emailed form by 31 Dec 2026, noon IST | Applicant’s KIIT account | Submission receipt | Applicant action. No submission made |
 
 ## Additional project controls

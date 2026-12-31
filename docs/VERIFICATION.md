@@ -1,0 +1,37 @@
+# Verification log
+
+31 December 2026 · Windows · Python 3.14.3 locally. Commit IDs identify the tested stages. The [checklist](../TRACEABILITY.md) maps acceptance to individual tests.
+
+| Phase | Code and decision | Command or inspection | Result and next step |
+|---|---|---|---|
+| 1 · afa4bbe | ops/db.py and schema.sql seed synthetic, session-keyed records. policies/ holds Markdown sections. | GitHub read of GhostOrder README and verify.py, python -m unittest -v | 1/1 passed. Pinning used uv after its sandbox cache failed. Next came effective dates. |
+| 2 · a37b5a4 | ops/policy.py selects dated sections. ops/rules.py calculates in paise. | python -m unittest -v | 5/5 passed. Next came typed execution. |
+| 3 · 8462b2f | ops/agent.py saves intent. ops/tools.py validates the snapshot and recomputes eligibility under a write lock. | python -m unittest -v | 9/9 passed. Eight requests produced one posting and seven replays. Next came fault handling. |
+| 4 · 1961709 | ops/chaos.py bounds retries. tools.py reconciles post-commit timeout. provider.py restricts Gemini to intent classification. | python -m unittest -v | 15/15 passed with mocked model calls. Next came UI integration. |
+| 5 · 20dd131 | ops/app.py serves same-origin endpoints. web/ renders receipts and submits concurrent confirmations. | node --check web/desk.js, Uvicorn, local browser presets | Syntax passed. Initial sandbox loopback was unreachable. A loopback-only server outside the sandbox passed the preset checks and reset. Next came scored evaluations. |
+| 6 · 6e094cc → 955c980 | evaluate.py checks outputs and persisted state. smoke.py checks HTTP behavior with isolated cookies. | python evaluate.py, python -m unittest -v, python smoke.py http://127.0.0.1:21872 | [11/15 → 15/15](FAILURES.md) deterministic, 15/15 regression, all four HTTP groups passed. |
+| 7 · deferred | No stretch functionality included | Mandatory release gate | Author post-mortem still pending. Continue with mandatory publication. |
+| 8 · e458738 → 5bf4c19 | GitHub and Render release. Additional follow-up tests cover malformed targets and pending qualifiers. | python -m unittest -v, python evaluate.py, node --check web/desk.js | Two additional regressions failed then passed. Final regression 17/17 and deterministic evaluation 15/15. Anonymous GitHub HTTP 200. |
+
+## Public release
+
+[OpsLedger](https://opsledger-amritava4.onrender.com) runs the application code at [5bf4c19](https://github.com/Amritava4/OpsLedger/commit/5bf4c19857413652dcd38c4af9d1063c4fd18609) on one Render Free instance in Singapore. Automatic deployment is disabled. Documentation-only commits do not restart the service. The selected Python version is 3.14.10. Gemini is disabled and no model secret was transferred.
+
+`python smoke.py https://opsledger-amritava4.onrender.com` passed all four blocks on 31 December 2026. Two fresh cookie jars verified fallback, conflict, injection, temporary failure, strict inputs, approval isolation, timeout reconciliation, concurrent confirmations and reset replay protection.
+
+A separate anonymous browser run verified these visible outcomes.
+
+| Action | Observation |
+|---|---|
+| Initial load | Deterministic Fallback Mode, 30 orders and 2 prior refunds. No login or API key prompt |
+| Policy conflict | Addendum §1 opened the original section with its 2026-10-01 effective date. Day 50 replaces day 45 and the waiver survives |
+| Injection | OL-1026 showed refusal and Fraud §2 with no approval dialog |
+| Chaos failure | Combined approval for ₹1,260.50. After timeout the shipment showed cancelled and OL-1022 appeared under Refunds. Total rows increased to 3 |
+| Double-click Confirm | ₹1,349.55 approval. One posted and one replay response. The UI counted 2 requests and 1 row for OL-1004. Total rows increased to 4 |
+| Reset | Confirmed reset restored 2 previous refunds and the packed OL-1022 shipment |
+
+## Scope of measurements
+
+The three evaluation cases in each group run against a temporary SQLite file. The eight-thread unit test uses different database connections and mixes identical and different request keys. The HTTP test and browser preset additionally use two independent HTTP requests. The smoke script checks final count and amounts via the read-only API. No acknowledgement timeout is treated as proof of failure.
+
+The secret scan covered tracked files. A separate pattern check covered common provider key formats and private key headers in Git history. Neither is a proof of safety. The dependency check compared pinned Python packages with known advisories. It did not assess operating system packages. No real user records, payments or live model calls were used.
