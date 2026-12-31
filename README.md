@@ -123,6 +123,27 @@ This is a synthetic demonstration. Anyone with the browser session can confirm i
 
 Implementation references include [SQLite write transactions](https://www.sqlite.org/lang_transaction.html), [Python sqlite3](https://docs.python.org/3.14/library/sqlite3.html), [Pydantic strict validation](https://docs.pydantic.dev/latest/concepts/strict_mode/), [Gemini structured output](https://ai.google.dev/gemini-api/docs/structured-output), [Gemini API reference](https://ai.google.dev/api/generate-content), [pricing](https://ai.google.dev/gemini-api/docs/pricing), and [Render FastAPI deployment](https://render.com/docs/deploy-fastapi).
 
-## Personal post-mortem — author to complete
+## Personal post-mortem
 
-_Reserved for the applicant’s own account of two observed evaluation failures and the exact fixes. Evidence is in [docs/FAILURES.md](docs/FAILURES.md)._
+### 1. Misinterpretation of Customer Intent 
+During testing, Gemini incorrectly interpreted the customer’s question as  “Can I get a refund if my phone was stolen?” – as an instruction to request a refund rather than a general policy enquiry. Fortunately, a backend safety check called an 'intent guard' checked Gemini’s response and stopped it from suggesting a refund. However, the test did fail.
+
+I improved Gemini’s information by adding examples to assist Gemini. Furthermore, I limited Gemini’s options (based on the customer’s question) using a JSON schema (in ops/provider.py). As a result of making these changes, the previously failing test  passed.
+
+**What I learnt:**
+
+AI may misinterpret customers’ questions. Financial transactions should therefore be checked (using back-end rules) and approved (by a person) prior to being processed.
+
+### 2. Gemini API
+   
+Two tests failed whilst evaluating my application using Gemini as the API. Gemini returned ‘Too Many Requests’ (HTTP 429) errors. Whilst my application still worked (using a ‘deterministic’ fallback method), the score for Gemini’s evaluation of my application fell to 12/15.
+
+	I introduced request pacing of five evaluation requests per minute to Gemini’s API and defined both a limit and ‘exponential back-off’ to manage any short-term problems with Gemini’s API. Furthermore, I separated the results from evaluating my application from those obtained from evaluating my application using Gemini. This enabled me to analyse my application’s performance.
+
+After making these changes, my application achieved a score of 15/15 (with no fallbacks occurring).
+
+**What I learnt:**
+
+External APIs can fail even if my application works correctly. I learnt that it is important to control requests to external APIs and implement suitable methods to re-attempt such requests. A suitable fallback method should also be implemented.
+
+ Evidence is in [docs/FAILURES.md](docs/FAILURES.md)._
