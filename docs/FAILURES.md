@@ -23,6 +23,15 @@ The first deterministic run at commit `6e094cc` used `python evaluate.py` agains
 - `ops/agent.py` classified “how much” and “can I” as eligibility requests before checking the subject. No policy supports customs tax, stolen phones or gift vouchers.
 - The classifier now checks the remaining words against a bounded operations vocabulary. Out-of-scope subjects go through policy retrieval, which abstains when unsupported. The same three cases now require both uncertainty and escalation with no proposal.
 
+## Additional regression evidence
+
+Two tests against the code at e458738 also caught incorrect proposals. Neither test executed a refund.
+
+- test_pending_qualifiers supplied “Refund my broken item”, followed by OL-1001. The earlier code stored only the intent and offered a normal refund. Pending now records both defect and cancellation flags, so the follow-up asks for verification or cancellation review.
+- test_wrong_order_does_not_retarget selected OL-1001, supplied an invalid OL-9999, then asked “Refund it”. The earlier order was still selected. The agent now clears the previous target when a replacement or malformed ID arrives.
+
+Both passed in the 17-test regression run. The 15 scored cases are separate.
+
 ## Security and environment observations
 
 - detect-secrets 1.5.0 reported a Secret Keyword at tests/test_recovery.py line 58. The value was the literal dummy string `test` under a mocked transport. The test now generates an ephemeral dummy value.

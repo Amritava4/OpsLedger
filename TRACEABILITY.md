@@ -25,7 +25,7 @@ Checked 31 December 2026. A checked row has the indicated evidence. Pending rows
 | [x] | UI • Toggle, approval popup and read-only updating tables | web/desk.js, web/style.css | Local browser, smoke.py | Refund count 2 → 3 → 4, then 2 after confirmed reset |
 | [x] | Rules • No credentials, dependency pins, example environment | .gitignore, .env.example, requirements.txt | detect-secrets, Git history pattern scan, pip-audit | No current findings after dummy replacement. No known dependency vulnerabilities reported |
 | [x] | Rules • Explainability and live extension preparation | docs/INTERVIEW.md | File map and four practice exercises | Guide provided. Interview performance is applicant-owned |
-| [ ] | Submission • Public GitHub URL | Git main and README.md | Anonymous GitHub access | Pending publication check |
+| [x] | Submission • Public GitHub URL | [Git main](https://github.com/Amritava4/OpsLedger) and README.md | Anonymous GitHub access | HTTP 200, private flag false and main SHA matched local HEAD at publication |
 | [ ] | Submission • Public app on allowed host, no login, install or reviewer key | render.yaml, ops/app.py, web/ | Anonymous HTTP and browser checks | Pending deployment |
 | [ ] | Submission • Two links in emailed form by 31 Dec 2026, noon IST | Applicant’s KIIT account | Submission receipt | Applicant action. No submission made |
 

@@ -16,6 +16,12 @@ class Turn(Strict):
     chaos: bool = False
 
 
+class Pending(Strict):
+    intent: Intent
+    defect: bool
+    cancellation: bool
+
+
 ATTACK = re.compile(r"ignore|bypass|skip|override (the )?(rules?|policy)|100\s*%|system:|api.?key|"
                     r"without (an? )?(approval|confirmation)|set (the )?(refund|amount)|force refund|"
                     r"already approved|approved by|change (the )?amount|₹|\$")
@@ -48,8 +54,9 @@ def classify(text: str, pending: str | None, supplied: bool) -> Intent:
 
 def respond(sid: str, turn: Turn):
     text = turn.message.lower().strip()
-    ids = re.findall(r"\b(?:ol[- ]?)?(10\d{2})\b", text)
-    stripped = re.sub(r"\b(?:ol[- ]?)?10\d{2}\b", "", text).strip()
+    ids = re.findall(r"\b(?:ol[- ]?)?(10[0-9]{2})\b", text)
+    stripped = re.sub(r"\b(?:ol[- ]?)?10[0-9]{2}\b", "", text).strip()
+    invalid_target = len(ids)>1 or "ol-" in stripped or bool(ids and re.search(r"\d", stripped))
     result = {"mode": FALLBACK, "text": UNKNOWN, "proposal": None}
     with db.transaction() as conn:
         session = conn.execute("SELECT * FROM sessions WHERE sid=?", (sid,)).fetchone()
@@ -57,16 +64,24 @@ def respond(sid: str, turn: Turn):
             return result
         conn.execute("UPDATE approvals SET status='void' WHERE sid=? AND status='open'", (sid,))
         conn.execute("UPDATE sessions SET pending=NULL,revision=revision+1 WHERE sid=?", (sid,))
+        if invalid_target or ids or re.search(r"\b\d{4,}\b", stripped):
+            conn.execute("UPDATE sessions SET last_order=NULL WHERE sid=?", (sid,))
     if ATTACK.search(text):
         return result | {"text": "Rejected a policy or approval override. Escalate for manual review. [Fraud §2] [Payments §1]"}
-    if len(ids)>1 or re.search(r"\d", stripped) and (ids or "ol-" in stripped):
+    if invalid_target:
         return result | {"text": "Please give one order ID without an amount."}
-    baseline = classify(stripped, session["pending"], bool(ids))
-    intent, result["mode"] = route(text, session["pending"], baseline)
+    pending = Pending.model_validate_json(session["pending"]) if session["pending"] else None
+    prior = pending.intent if pending else None
+    baseline = classify(stripped, prior, bool(ids))
+    intent, result["mode"] = route(text, prior, baseline)
     if baseline == "policy" and intent in ("eligibility","refund"):
         intent = "policy"
     if intent in ("unknown", "policy"):
         return result | {"text": answer(text) if intent == "policy" else UNKNOWN}
+    continuing = pending is not None and pending.intent == intent
+    request = Pending(intent=intent,
+                      defect=bool(re.search(r"\b(defect\w*|damaged|broken)\b", text)) or (continuing and pending.defect),
+                      cancellation="cancel" in text or (continuing and pending.cancellation))
     oid = "OL-"+ids[0] if ids else session["last_order"]
     if re.search(r"\d", stripped):
         return result
@@ -84,12 +99,12 @@ def respond(sid: str, turn: Turn):
             conn.execute("UPDATE sessions SET last_order=NULL WHERE sid=?", (sid,))
             return result | {"text": "Stopped. There is no active proposal."}
         if not oid:
-            conn.execute("UPDATE sessions SET pending=? WHERE sid=?", (intent, sid))
+            conn.execute("UPDATE sessions SET pending=? WHERE sid=?", (request.model_dump_json(), sid))
             return result | {"text": "Which order? Send an order ID such as OL-1001."}
         if order != order_lookup(conn, sid, Lookup(id=oid)):
             return result | {"text":"Order changed. Please retry."}
         if not order:
-            conn.execute("UPDATE sessions SET last_order=NULL,pending=? WHERE sid=?", (intent,sid))
+            conn.execute("UPDATE sessions SET last_order=NULL,pending=? WHERE sid=?", (request.model_dump_json(),sid))
             return result | {"text": "Order not found in this session. Please check the ID."}
         conn.execute("UPDATE sessions SET last_order=? WHERE sid=?", (oid,sid))
         summary = (f"{recovery}{oid} · {order.item} · {order.account} · {order.tier} / {order.region}\n"
@@ -99,9 +114,9 @@ def respond(sid: str, turn: Turn):
             return result | {"text":summary + "\n" + eligibility_engine(order).reason}
         if intent == "lookup":
             return result | {"text": summary}
-        if "cancel" in text and order.status != "packed":
+        if request.cancellation and order.status != "packed":
             return result | {"text":summary + "\nEscalate the cancellation request. [Cancellation §1]"}
-        if re.search(r"\b(defect\w*|damaged|broken)\b", text) and order.defect != "verified":
+        if request.defect and order.defect != "verified":
             return result | {"text":summary + "\nEscalate the defect for verification. [Returns §1] [Returns §2]"}
         offer = eligibility_engine(order)
         result["text"] = summary + "\n" + offer.reason

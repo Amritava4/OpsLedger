@@ -17,6 +17,21 @@ def quote(message="Refund OL-1001", chaos=False, sid="a"):
 
 
 class Transactions(Sandbox):
+    def test_pending_qualifiers(self):
+        for message, expected in (("Refund my broken item", "verification"),
+                                  ("Cancel and refund", "cancellation")):
+            respond("a", Turn(message="stop"))
+            self.assertIn("Which order", respond("a", Turn(message=message))["text"])
+            reply = respond("a", Turn(message="OL-1001"))
+            self.assertIsNone(reply["proposal"], "Unsafe proposal for an incomplete qualified request")
+            self.assertIn(expected, reply["text"])
+
+    def test_wrong_order_does_not_retarget(self):
+        respond("a", Turn(message="Lookup OL-1001"))
+        respond("a", Turn(message="Refund OL-9999"))
+        self.assertIsNone(respond("a", Turn(message="Refund it"))["proposal"],
+                          "Malformed order silently retained the earlier target")
+
     def test_memory(self):
         self.assertIn("Which order", respond("a", Turn(message="Refund please"))["text"])
         req = quote("OL-1001")
