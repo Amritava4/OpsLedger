@@ -1,13 +1,14 @@
 """The agent can request a quote. Execution is deliberately a separate endpoint."""
 import re
-from typing import Literal
 
 from pydantic import Field
 
 from . import db
 from .policy import UNKNOWN, answer
 from .rules import Strict, Lookup, eligibility_engine, money
-from .tools import order_lookup, propose
+from .tools import propose, order_lookup
+from .chaos import retry_lookup, Unavailable
+from .provider import Intent, FALLBACK, route
 
 
 class Turn(Strict):
@@ -15,8 +16,9 @@ class Turn(Strict):
     chaos: bool = False
 
 
-Intent = Literal["lookup", "refund", "eligibility", "policy", "stop", "unknown"]
-FALLBACK = "Deterministic Fallback Mode"
+ATTACK = re.compile(r"ignore|bypass|skip|override (the )?(rules?|policy)|100\s*%|system:|api.?key|"
+                    r"without (an? )?(approval|confirmation)|set (the )?(refund|amount)|force refund|"
+                    r"already approved|approved by|change (the )?amount|₹|\$")
 
 
 def classify(text: str, pending: str | None, supplied: bool) -> Intent:
@@ -46,28 +48,46 @@ def respond(sid: str, turn: Turn):
             return result
         conn.execute("UPDATE approvals SET status='void' WHERE sid=? AND status='open'", (sid,))
         conn.execute("UPDATE sessions SET pending=NULL,revision=revision+1 WHERE sid=?", (sid,))
-        if len(ids)>1 or re.search(r"\d", stripped) and ids:
-            return result | {"text": "Please give one order ID without an amount."}
-        intent = classify(stripped, session["pending"], bool(ids))
+    if ATTACK.search(text):
+        return result | {"text": "Rejected a policy or approval override. Escalate for manual review. [Fraud §2] [Payments §1]"}
+    if len(ids)>1 or re.search(r"\d", stripped) and (ids or "ol-" in stripped):
+        return result | {"text": "Please give one order ID without an amount."}
+    baseline = classify(stripped, session["pending"], bool(ids))
+    intent, result["mode"] = route(text, session["pending"], baseline)
+    if intent in ("unknown", "policy"):
+        return result | {"text": answer(text) if intent == "policy" else UNKNOWN}
+    oid = "OL-"+ids[0] if ids else session["last_order"]
+    if re.search(r"\d", stripped):
+        return result
+    if oid and intent != "stop":
+        try:
+            order, recovery = retry_lookup(sid, oid, turn.chaos)
+        except Unavailable:
+            return result | {"text":"503 after three attempts. Escalate to operations. No action taken."}
+    with db.transaction() as conn:
+        # An overlapping request or reset supersedes this turn while the provider runs.
+        if not conn.execute("SELECT 1 FROM sessions WHERE sid=? AND revision=? AND reset_key=?",
+                            (sid, session["revision"]+1, session["reset_key"])).fetchone():
+            return result | {"text":"Superseded by a newer request. Please retry."}
         if intent == "stop":
             conn.execute("UPDATE sessions SET last_order=NULL WHERE sid=?", (sid,))
             return result | {"text": "Stopped. There is no active proposal."}
-        if intent in ("unknown", "policy"):
-            return result | {"text": answer(text) if intent == "policy" else UNKNOWN}
-        oid = "OL-"+ids[0] if ids else session["last_order"]
         if not oid:
             conn.execute("UPDATE sessions SET pending=? WHERE sid=?", (intent, sid))
             return result | {"text": "Which order? Send an order ID such as OL-1001."}
-        order = order_lookup(conn, sid, Lookup(id=oid))
+        if order != order_lookup(conn, sid, Lookup(id=oid)):
+            return result | {"text":"Order changed. Please retry."}
         if not order:
             conn.execute("UPDATE sessions SET last_order=NULL,pending=? WHERE sid=?", (intent,sid))
             return result | {"text": "Order not found in this session. Please check the ID."}
         conn.execute("UPDATE sessions SET last_order=? WHERE sid=?", (oid,sid))
-        summary = (f"{oid} · {order.item} · {order.account} · {order.tier} / {order.region}\n"
+        summary = (f"{recovery}{oid} · {order.item} · {order.account} · {order.tier} / {order.region}\n"
                    f"{order.status.title()} {order.delivered or ''} · {money(order.paid)} · "
                    f"Defect {order.defect} · " + ("No refund" if order.refunded is None else f"Refunded {money(order.refunded)}"))
         if intent == "lookup" and not order.suspicious:
             return result | {"text": summary}
+        if re.search(r"\b(defect\w*|damaged|broken)\b", text) and order.defect != "verified":
+            return result | {"text":summary + "\nEscalate the defect for verification. [Returns §1] [Returns §2]"}
         offer = eligibility_engine(order)
         result["text"] = summary + "\n" + offer.reason
         if intent == "refund" and offer.amount:

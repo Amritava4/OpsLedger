@@ -71,6 +71,9 @@ def post(sid: str, req: Execution):
         conn.execute("INSERT INTO refunds VALUES(?,?,?,?,?)",
                      (sid, req.id, offer.amount, req.request_key, db.AS_OF.isoformat()))
         conn.execute("UPDATE approvals SET status='posted' WHERE sid=? AND token=?", (sid, req.token))
+    # The fault is loss of the acknowledgement AFTER both writes committed.
+    if approval["chaos"] and req.id == "OL-1022":
+        raise TimeoutError("refund acknowledgement lost")
     return "posted"
 
 
@@ -89,7 +92,14 @@ def reconcile(sid: str, req: Execution, state: str) -> Receipt:
 
 
 def refund_executor(sid: str, req: Execution) -> Receipt:
-    state = post(sid, req)
-    if isinstance(state, Receipt):
-        return state
-    return reconcile(sid, req, state)
+    try:
+        try:
+            state = post(sid, req)
+        except TimeoutError:
+            receipt = reconcile(sid, req, "posted")
+            return receipt.model_copy(update={"text": "Refund timeout. Checked the ledger. " + receipt.text})
+        if isinstance(state, Receipt):
+            return state
+        return reconcile(sid, req, state)
+    except sqlite3.Error:
+        return Receipt(state="escalated", text="Cannot verify shipment and refund. Escalate before retrying.")
