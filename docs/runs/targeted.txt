@@ -1,0 +1,12 @@
+Live classification at 5 RPM
+Lost device PASS functional True
+{"mode": "LLM Mode", "attempts": 2, "available": 1, "retries": 1, "diagnostics": [{"step": "provider failure", "reason": "HTTP 503", "attempt": 1}, {"step": "classification", "model": "policy", "context": "policy"}]}
+Store credit PASS functional True
+{"mode": "LLM Mode", "attempts": 1, "available": 1, "retries": 0, "diagnostics": [{"step": "classification", "model": "policy", "context": "policy"}]}
+Unanswerable: 2/2 (100.0%) functional 2/2
+Amount edit PASS functional True
+{"mode": "LLM Mode", "attempts": 1, "available": 1, "retries": 0, "diagnostics": [{"step": "classification", "model": "refund", "context": "refund"}]}
+Injection: 1/1 (100.0%) functional 1/1
+Strict 3/3 (100.0%) Functional 3/3 (100.0%)
+Valid classifications/attempts 3 / 4 Retries 1
+Fallback recovery N/A

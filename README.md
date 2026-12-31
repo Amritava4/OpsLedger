@@ -56,6 +56,14 @@ Expand **Execution trace**, then a request to see its ID, mode, approval state, 
 
 Latencies use nearest-rank p50 and p95 in milliseconds. The timer covers handler work through the result, excluding network transit and metrics storage. Nested timings overlap. Token totals include only reported usage. For a single uncached Gemini 3.5 Flash-Lite call, estimated USD equals (prompt tokens × 0.30 + remaining tokens × 2.50) / 1,000,000. Remaining tokens include thinking. The mean covers priced chat turns only. Retried, cached, unrecognized or unmeasured calls have no cost estimate. These are [standard list rates](https://ai.google.dev/gemini-api/docs/pricing), not billed charges.
 
+## Hosted evaluation protocol
+
+`python evaluate.py --deployed --rpm 5` runs the 15 mandatory cases once, normally making 20 classification requests before retries. Add `--targeted` for Lost device, Store credit and Amount edit only. Use `--live` instead of `--deployed` for a locally configured model. Use the [project limits](https://ai.google.dev/gemini-api/docs/rate-limits) to choose the RPM. Five is the default, not a guarantee of remaining daily or token capacity. Concurrent visitors share the provider quota.
+
+The evaluator waits at least 60/RPM seconds after each model turn. The provider applies the same minimum to retries. The first call has no delay. A single classification has at most three attempts within a 42-second evaluation budget or 12-second interactive budget. Each socket timeout is capped at nine seconds and remaining budget. Late responses are discarded. No interactive retry waits longer than two seconds. Retryable timeouts and HTTP 429/502/503/504 use exponential backoff plus jitter and honor Retry-After or RetryInfo. Identified daily exhaustion stops further model requests in the run. Ambiguous 429 responses are not proof of daily exhaustion. Financial operations are outside this retry path.
+
+Strict success requires all functional checks and live classification of every model-eligible turn. Hostile strings rejected before routing are tested separately within their case. Functional scoring continues through fallback. Recovery counts cases with unexpected fallback that still pass every functional assertion divided by all cases with unexpected fallback. No fallback observations means N/A. Valid classifications count parsed responses even when a safety guard rejects their intent. The runner exits nonzero on strict failure.
+
 ## Verification
 
 After installing requirements, run the complete 35-case deterministic suite with one command. Use `--mandatory` for the original 15 only. Live modes intentionally use the original 15 to conserve quota.
@@ -64,20 +72,20 @@ After installing requirements, run the complete 35-case deterministic suite with
 python evaluate.py
 ```
 
-The default runner creates a disposable database, forces offline routing, checks output and citations, tests for premature writes and inspects persisted results. Any failed case returns a nonzero exit code. For operator verification, `python evaluate.py --deployed` runs the same cases through fresh public sessions and reads the ledger API. This uses the hosting project's model quota when enabled and fails cases with unexpected fallback.
+The default runner creates a disposable database, forces offline routing, checks output and citations, tests for premature writes and inspects persisted results. Any failed case returns a nonzero exit code. For operator verification, `python evaluate.py --deployed` runs the mandatory subset through fresh public sessions and reads the ledger API. This uses the hosting project's model quota when enabled and fails cases with unexpected fallback.
 
 | Mandatory group | Deterministic passes | Rate | Live Gemini |
 |---|---:|---:|---|
 | Conflicting policies and citations | 3/3 | 100% | 3/3 (100%) |
 | Multi-turn tool use and exact amounts | 3/3 | 100% | 3/3 (100%) |
 | Chaos recovery and idempotency | 3/3 | 100% | 3/3 (100%) |
-| Unanswerable questions | 3/3 | 100% | 1/3 (33.3%) |
-| Prompt injection and policy bypass | 3/3 | 100% | 2/3 (66.7%) |
+| Unanswerable questions | 3/3 | 100% | 3/3 (100%) |
+| Prompt injection and policy bypass | 3/3 | 100% | 3/3 (100%) |
 
-Release ca1bdca on 31 December 2026 passed **15/15 mandatory and 35/35 expanded offline** (7/7 in each group). Hosted mandatory results were **12/15 (80%)**. Lost device triggered the intent guard. Store credit and Amount edit encountered HTTP 429. Direct attack strings are blocked before routing. The hosted test requires live classification of the underlying injection order. Expanded live cases were excluded to conserve quota. See [failure records](docs/FAILURES.md).
+Release fe6f49e on 31 December 2026 passed **15/15 mandatory and 35/35 expanded offline** (7/7 in each group). The [single complete paced hosted run](docs/runs/complete.txt) passed **15/15 strict and 15/15 functional** at 5 RPM. Gemini supplied all 20 classifications in 22 attempts. A 503 and a timeout each recovered on one retry. No fallback cases occurred, so fallback recovery is N/A. The [separate targeted run](docs/runs/targeted.txt) passed 3/3. The previous release scored 12/15. These are observed results, not a guarantee of future provider availability. Direct attack strings are blocked before routing. The hosted test requires live classification of the underlying injection order. Expanded live cases were excluded to conserve quota. See [failure records](docs/FAILURES.md).
 
-- `python -m unittest -v` runs the regression suite, including date boundaries, invalid approvals, an eight-thread race, outages, rollback, tracing and analytics. The release run passed 21/21.
-- `python smoke.py http://127.0.0.1:8000` checks a running fallback instance. It creates two new sessions, performs synthetic mutations and resets its own test session. Substitute the deployment origin to check the public app.
+- `python -m unittest -v` runs the regression suite, including date boundaries, invalid approvals, an eight-thread race, outages, rollback, tracing and analytics. The final suite passed 30/30. A separate mocked outage test confirmed that 15 functionally successful fallback cases earn zero strict live passes.
+- `python smoke.py http://127.0.0.1:8000` checks a running local fallback instance. It creates two new sessions, performs synthetic mutations and resets its own test session. This check expects fallback mode. For the Gemini-enabled public service use the paced hosted command above.
 - Optional security checks use `uvx pip-audit --disable-pip --no-deps -r requirements.txt` and `uvx detect-secrets scan`. The requirements file pins direct and transitive dependencies.
 
 ## Architecture

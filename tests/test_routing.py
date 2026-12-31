@@ -23,12 +23,15 @@ class Routing(Sandbox):
         self.model = self.enterContext(patch("ops.provider.gemini"))
 
     def test_minute(self):
-        self.model.side_effect = [limit("RequestsPerMinute","3s","4"),Plan(intent="lookup")]
+        transient = self.enterContext(limit("RequestsPerMinute","3s","4"))
+        self.model.side_effect = [transient,Plan(intent="lookup")]
         self.assertEqual(route("details",None,"lookup",5)[1],"LLM Mode")
         self.assertGreaterEqual(self.sleep.call_args.args[0],12)
 
     def test_exhausted(self):
         for exc in (limit("RequestsPerDay"),limit("RequestsPerMinute","80s"),ValueError()):
+            if isinstance(exc, HTTPError):
+                self.addCleanup(exc.close)
             self.model.reset_mock()
             self.model.side_effect = exc
             self.assertEqual(route("details",None,"lookup",5)[1],FALLBACK)

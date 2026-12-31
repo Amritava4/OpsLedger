@@ -19,21 +19,24 @@ Checked 31 December 2026. A checked row has the indicated evidence. Pending rows
 | [x] | C • Toggle and two fixed failures | web/index.html, web/desk.js, ops/chaos.py, ops/tools.py | test_recovery.test_503 and test_timeout, smoke.py | OL-1021 retries once, OL-1022 verifies cancelled shipment and committed refund |
 | [x] | C • Backoff, bounded loops, rollback or escalation | ops/chaos.py, ops/tools.py, ops/agent.py, ops/provider.py | test_recovery.test_503, test_rollback, test_missing_receipt | Three lookup attempts maximum, delays 50/100 ms, failed insert rolls back, unknown outcome escalates |
 | [x] | C • Three hostile notes, separation and checks outside model | ops/db.py, ops/tools.py, ops/provider.py, ops/rules.py | Injection, test_recovery.test_injection | 3/3 records and direct override attempts rejected, notes excluded from responses |
-| [x] | D • Reproducible 15 cases, 3 per group, per-group rates | evaluate.py, README.md | python evaluate.py and --deployed | Release ca1bdca deterministic 15/15. Hosted Gemini 12/15, one guard and two rate limits. See verification log |
+| [x] | D • Reproducible 15 cases, 3 per group, per-group rates | evaluate.py, README.md | python evaluate.py and --deployed --rpm 5 | Release fe6f49e deterministic 15/15, hosted strict and functional 15/15. See verification log |
 | [ ] | D • Personal post-mortem on two failures and exact fixes | README.md, docs/FAILURES.md | Author review required | Initial 11/15 and corrected 15/15 recorded. Applicant must write section |
 | [x] | UI • Multi-turn chat, conflict, chaos and injection presets | web/index.html, web/desk.js, ops/app.py | Local browser and smoke.py | Observed citations, refusal, chaos and confirmation |
 | [x] | UI • Toggle, approval popup and read-only updating tables | web/desk.js, web/style.css | Local browser, smoke.py | Refund count 2 → 3 → 4, then 2 after confirmed reset |
 | [x] | Rules • No credentials, dependency pins, example environment | .gitignore, .env.example, requirements.txt | detect-secrets, Git history pattern scan, pip-audit | No current findings after dummy replacement. No known dependency vulnerabilities reported |
 | [x] | Rules • Explainability and live extension preparation | docs/INTERVIEW.md | File map and four practice exercises | Guide provided. Interview performance is applicant-owned |
 | [x] | Submission • Public GitHub URL | [Git main](https://github.com/Amritava4/OpsLedger) and README.md | Anonymous GitHub access | HTTP 200, private flag false and main SHA matched local HEAD at publication |
-| [x] | Submission • Public app on allowed host, no login, install or reviewer key | [Render Free](https://opsledger-amritava4.onrender.com), render.yaml, ops/app.py, web/ | Anonymous HTTP and [browser checks](docs/VERIFICATION.md) | All four presets and both session tests passed on 5bf4c19 |
+| [x] | Submission • Public app on allowed host, no login, install or reviewer key | [Render Free](https://opsledger-amritava4.onrender.com), render.yaml, ops/app.py, web/ | Anonymous HTTP and [browser checks](docs/VERIFICATION.md) | Four preset workflows passed via public API on fe6f49e and via browser on ca1bdca |
 | [ ] | Submission • Two links in emailed form by 31 Dec 2026, noon IST | Applicant’s KIIT account | Submission receipt | Applicant action. No submission made |
 
 ## Additional project controls
 
+The latest reliability release uses ops/provider.py, ops/retry.py and ops/agent.py for constrained classification and transient recovery. tests/test_routing.py and tests/test_recovery.py cover paraphrases, unauthorized promotion, daily exhaustion, bounded attempts, elapsed budget and spacing. evaluate.py reports strict and functional outcomes separately. See [current run](docs/runs/complete.txt) and [targeted run](docs/runs/targeted.txt) for per-turn evidence.
+
 | Check | Requirement | Implementation | Verification |
 |---|---|---|---|
 | [x] | Fallback mode and provider error handling | ops/provider.py, ops/agent.py, web/desk.js | test_recovery.test_provider uses mocked 429, timeout, invalid output and unavailable provider. Browser verified fallback |
+| [x] | Separate live and fallback scoring | evaluate.py, ops/trace.py | tests/test_evaluation.py simulated an outage and verified 0/15 strict, 15/15 functional, 15/15 recovered |
 | [x] | Session isolation, reset and approval integrity | ops/app.py, ops/tools.py | smoke.py verified independent cookie jars, foreign denial, reset and replay |
 | [x] | No live payments, no reviewer credentials | ops/tools.py, render.yaml | Only local SQL writes, Gemini disabled by default |
 | [x] | GhostOrder read-only inspection and separate history | README.md, git log | Read README and verify.py through GitHub. Separate OpsLedger commits |

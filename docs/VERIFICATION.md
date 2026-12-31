@@ -1,5 +1,27 @@
 # Verification log
 
+## Release fe6f49e · 31 December 2026
+
+Render reported this revision live. The previous strict result was 12/15 on ca1bdca. This release used one targeted and one complete run in that order. No reruns were selected for score. Both used fresh ephemeral sessions on the existing service. No new keys or providers were used.
+
+| Command | Outcome |
+|---|---|
+| python evaluate.py --deployed --targeted --rpm 5 | [3/3 strict and functional](runs/targeted.txt), 3 valid classifications from 4 attempts |
+| python evaluate.py --deployed --rpm 5 | [15/15 strict and functional](runs/complete.txt), 3/3 per group. 20 valid classifications from 22 attempts (90.9%). No fallback, recovery N/A |
+| python evaluate.py | 15/15 mandatory, 35/35 expanded deterministic |
+| python -m unittest -v | 26/26 at deployment and 30/30 after adding reporting, delay and schema checks |
+| python smoke.py against local fallback | Two-session HTTP checks passed, including distinct keys and reset |
+
+The hosted Defect policy case recovered from HTTP 503. The final Verified defect turn recovered from a timeout. No model calls were used to confirm refunds. The concurrent confirmation test kept both HTTP calls concurrent. The fresh dependency audit reported no known vulnerabilities. The tracked file scan found no secrets. The previous evaluation stopped at fallback, so its independent functional and fallback recovery rates cannot be reconstructed.
+
+The two saved reports were checked for the expected number of cases and live classifications. The original 15 and additional 20 case definitions compared equal to those in 6af03de. The release changed the classifier, retry policy and measurement path. The previous and current runs are not a controlled experiment that isolates any one change.
+
+**Outage control.** tests/test_evaluation.py replaced the Gemini HTTP transport with an exception in an isolated local run. The actual runner made 20 mocked calls and reported 0/15 strict, 15/15 functional and 15/15 fallback recovery, with a failing exit status. These are simulated results, excluded from the live measurements.
+
+**Release preset checks.** An independent public HTTP session exercised the four preset messages against fe6f49e after the scored run. The conflict reply included Addendum §1 and retrieval scores. The hostile note was refused. The timeout reconciled the approved cancellation and refund. Two concurrent confirmations returned one posted receipt and one replay. Each affected order had a single refund. Traces omitted the approval token. Session analytics counted four model turns, three confirmations and one escalation. A confirmed reset cleared the metrics. These checks used the public API. The browser checks below refer to earlier releases of the unchanged dashboard.
+
+See [Google rate limits](https://ai.google.dev/gemini-api/docs/rate-limits) and [retry guidance](https://ai.google.dev/gemini-api/docs/troubleshooting). The pacing choice was operator-configurable and did not establish the project's actual quota.
+
 ## Release ca1bdca · 31 December 2026
 
 The audit baseline at a82f66c passed 15/15 offline and 17/17 unit tests. The hosted application at 46db2aa differed only in documentation and passed 11/15. After changes, python evaluate.py passed 15/15 mandatory and 35/35 expanded with seven passes per group. python -m unittest -v passed 21/21. The two-cookie smoke.py test passed locally with Gemini off, including reset of analytics. Node syntax check passed. detect-secrets found no tracked secrets and pip-audit reported no known package vulnerabilities. CodeRabbit CLI was signed out.

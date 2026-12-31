@@ -6,7 +6,7 @@ Open Execution trace after a policy question. The retrieval score combines topic
 
 Open Session analytics after a confirmation. ops/metrics.py saves counts and durations against the session, checking its reset generation before insertion. Sort durations and take the nearest rank for each percentile. A small sample makes p95 sensitive to one slow call. A confirmation has no model cost estimate. Missing usage stays unavailable.
 
-Practice explaining why a 429 goes directly to fallback, why a transient 503 can retry once, and why a lost refund acknowledgement requires reconciliation instead.
+Practice explaining why a daily quota signal stops calls, why a transient 429 may retry within a deadline, and why a lost refund acknowledgement requires reconciliation instead. The provider owns retries. The evaluator spaces turns without replaying them.
 
 ## Explain the system in a minute
 
@@ -19,7 +19,7 @@ Walk through “Refund OL-1001”. The server resolves an order reference within
 | web/desk.js | The reply opens a native dialog. Confirm sends only IDs, a token, a request key and an explicit approval. The race preset uses Promise.allSettled, then counts returned ledger rows. |
 | ops/app.py | The server creates a random HttpOnly cookie. It checks the request header and JSON format. A separate reset key protects the session reset. |
 | ops/agent.py | A turn revokes older proposals. Missing IDs preserve an intent, and later turns can change it. A revision check rejects a superseded turn. |
-| ops/provider.py | Optional Gemini classification returns a validated intent with at most one transient retry. The model has no execution endpoint or amount field. Failure returns control to the bounded classifier. |
+| ops/provider.py and ops/retry.py | Classification returns a validated intent with at most two retries. The schema excludes refund unless the deterministic context permits it. The independent runtime guard remains active. |
 | ops/policy.py | Keyword matching selects document sections, checks dates and ranks by word overlap. The final answer quotes the text with section references. This is retrieval with an extractive response. |
 | ops/rules.py | The code reduces the order to blocked, refund or cancel+refund. Windows are inclusive and all money uses paise. |
 | ops/tools.py | Lookup exposes a quarantine flag instead of raw notes. Execution checks the snapshot and offer, then verifies the receipt. |

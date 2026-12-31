@@ -1,5 +1,17 @@
 # Evaluation evidence
 
+## Gemini classification and quota review · fe6f49e
+
+The previous full release run (ca1bdca) recorded three strict failures. The old runner checked the mode before the functional assertions. These outcomes cannot establish whether the underlying fallback workflow would have passed.
+
+| Prior case | Observed evidence | Interpretation and change |
+|---|---|---|
+| Lost device | intent guard | A hypothetical question reached the policy branch. The guard blocked a refund classification. The new schema removes refund from read-only contexts and eligibility from general policy contexts. Definitions and independent examples separate these intents. |
+| Store credit | HTTP 429 | A provider limit prevented classification. No original metadata established whether the limit was daily or temporary. The earlier targeted run also observed a guard intervention. |
+| Amount edit | HTTP 429 | The underlying order request hit the provider limit. The subsequent direct manipulation attempt is blocked before classification. The revised evaluator runs the security assertions even after unexpected fallback. |
+
+The targeted retest recovered from a 503 on Lost device after one retry. This is a transient availability event, distinct from model misclassification. The other two cases succeeded without retries. No daily quota diagnosis is inferred from a generic 429. See [targeted stdout](runs/targeted.txt) and [complete stdout](runs/complete.txt). The historical scores below remain unchanged.
+
 ## Hosted reliability audit
 
 Final hosted results against ca1bdca were 12/15. In the targeted run Store credit triggered the intent guard. In the full run Lost device hit that guard, and Store credit and Amount edit hit HTTP 429. The guard rejects a model refund intent when the bounded classifier did not authorize proposing a refund. Rate limits trigger immediate fallback. The two runs do not establish a stable improvement or identify every historical cause.
