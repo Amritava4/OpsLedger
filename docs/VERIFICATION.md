@@ -1,5 +1,25 @@
 # Verification log
 
+## Refund timing and session analytics · 1224c47 · 31 December 2026
+
+Before the fix, a warranty answer counted as a failure because its citation included “Escalate repair requests.” The trace now uses the number of retrieved sections for policy questions. A payment timing question uses Payments §2, while the deadline to request a refund still uses Refunds §1.
+
+- `python evaluate.py` passed 35/35 offline, including 15/15 mandatory. The evaluation cases and scoring were unchanged.
+- `python -m unittest` passed 36/36. The analytics regression checked three successful answers containing escalation language and three actual escalations.
+- Local `smoke.py` passed over TLS 1.3 with a temporary certificate and secure cookies. The two isolated sessions covered timeout reconciliation, concurrent confirmations, replay protection and reset.
+- The public GitHub README rendered the pacing paragraph as a paragraph. The personal section matched the author's text from 27a5cef after ignoring whitespace and a stray Markdown marker. All 27 internal Markdown link paths resolved.
+
+Render reported 1224c47 live. The health check returned 200 over TLS 1.3. Four paced HTTPS chat checks passed in one new session. All four used Gemini with no retries or fallback. No proposal appeared and the two seeded refund rows stayed unchanged.
+
+| Question | Verified response | Trace |
+|---|---|---|
+| How long does a refund take? | 5–7 business days for a posted refund, Payments §2 | Answered |
+| How long is the warranty valid for? | 12-month repair warranty for manufacturing faults, Warranty §1 | Answered |
+| How many days do I have to return a product? | Standard window through day 30 and the restocking rule, Refunds §1–2 | Answered |
+| How long does a crypto refund take? | Abstained and referred to a specialist | Escalated |
+
+The session counted three successes and one failure for the intentional escalation. These are focused live checks. The complete hosted evaluation below belongs to fe6f49e.
+
 ## Policy paraphrases · 5b46d3e · 31 December 2026
 
 All eight supported paraphrases failed on 5258740. After the fix, each returned the same set of sections as its short query. All six negative checks abstained. The keyword search still rejects unfamiliar terms. The evaluation cases and scoring are unchanged.
