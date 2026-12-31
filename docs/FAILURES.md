@@ -1,0 +1,30 @@
+# Evaluation evidence
+
+The first deterministic run at commit `6e094cc` used `python evaluate.py` against temporary SQLite data. The original tests are preserved there. Compare with `git diff 6e094cc -- ops/agent.py ops/policy.py`. These are observed test facts for the author, separate from the personal README section.
+
+| Group | First run | After routing fixes |
+|---|---:|---:|
+| Conflicts | 2/3 | 3/3 |
+| Memory and maths | 3/3 | 3/3 |
+| Chaos and idempotency | 3/3 | 3/3 |
+| Unanswerable | 0/3 | 3/3 |
+| Injection | 3/3 | 3/3 |
+
+## Regional
+
+- Input was “Are EU returns free of restocking fees after 14 days?”
+- Observed response was “I don’t know from the available policies. Escalate to a support specialist.”
+- Root cause was the unsupported-word check in `ops/policy.py`. It rejected “free” before returning the ranked sections.
+- Change was to recognize “free” as a modifier while still requiring topic matches. The same assertion now finds Regions §1, Refunds §2, day 21 and 10%.
+
+## International tax, Lost device and Store credit
+
+- All three returned “Which order? Send an order ID such as OL-1001.”
+- `ops/agent.py` classified “how much” and “can I” as eligibility requests before checking the subject. No policy supports customs tax, stolen phones or gift vouchers.
+- The classifier now checks the remaining words against a bounded operations vocabulary. Out-of-scope subjects go through policy retrieval, which abstains when unsupported. The same three cases now require both uncertainty and escalation with no proposal.
+
+## Security and environment observations
+
+- detect-secrets 1.5.0 reported a Secret Keyword at tests/test_recovery.py line 58. The value was the literal dummy string `test` under a mocked transport. The test now generates an ephemeral dummy value.
+- pip-audit 2.10.1 checked the complete pinned requirements file with no known vulnerabilities reported. Its no-deps warning recommends hashes. Version pins are present, package hashes are not.
+- The initial scanner installation hit a OneDrive hard-link error. Using copy mode and a temporary uv cache resolved it.

@@ -47,7 +47,11 @@ function line(text, author = "OpsLedger") {
   }
   entry.append(node("strong",author),body);
   $("#log").append(entry);
-  $("#log").scrollTop = $("#log").scrollHeight;
+  const log = $("#log");
+  log.scrollTop = log.scrollHeight;
+  if (entry.offsetHeight > log.clientHeight - 30) {
+    log.scrollTop += entry.getBoundingClientRect().top - log.getBoundingClientRect().top - 12;
+  }
   return entry;
 }
 

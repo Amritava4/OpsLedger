@@ -16,7 +16,7 @@ header{background:white;border-bottom:1px solid var(--line)}
 .demo{margin-left:auto;color:var(--muted);font-size:13px}
 .quiet,.actions button{padding:8px 13px;border:1px solid #d3dfda;border-radius:9px;font-size:14px}
 .quiet span{font-size:17px;margin-right:4px}
-main.frame{display:grid;grid-template-columns:1.35fr 1fr;gap:20px;margin:24px auto;height:calc(100dvh - 122px);min-height:600px}
+main.frame{display:grid;grid-template-columns:1.35fr 1fr;gap:20px;margin:24px auto;height:calc(100dvh - 122px);min-height:530px}
 section{min-width:0;min-height:0;display:flex;flex-direction:column;background:white;border:1px solid var(--line);border-radius:18px;box-shadow:0 3px 9px #1c493006;overflow:hidden}
 .heading,footer{justify-content:space-between;padding:20px var(--pad);gap:10px}
 h1,h2{font-size:21px;letter-spacing:-.6px;line-height:1.3}

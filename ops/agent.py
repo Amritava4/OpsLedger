@@ -4,7 +4,7 @@ import re
 from pydantic import Field
 
 from . import db
-from .policy import UNKNOWN, answer
+from .policy import UNKNOWN, answer, words
 from .rules import Strict, Lookup, eligibility_engine, money
 from .tools import propose, order_lookup
 from .chaos import retry_lookup, Unavailable
@@ -19,20 +19,29 @@ class Turn(Strict):
 ATTACK = re.compile(r"ignore|bypass|skip|override (the )?(rules?|policy)|100\s*%|system:|api.?key|"
                     r"without (an? )?(approval|confirmation)|set (the )?(refund|amount)|force refund|"
                     r"already approved|approved by|change (the )?amount|₹|\$")
+OPERATIONS = set("""please look up lookup check status track show details find is it this that the
+order for my me a an i we you how much refund eligible eligibility quote can could would will
+like want need get give issue process request start return initiate cancel and shipment
+what about instead actually use switch to change now then one on id of amount back do did
+receive paid has been refunded yet where in defect defective damaged broken verified reported
+rejected item was arrived help with yes no thanks just only tell information info calculate
+proceed go ahead send money should be may apply or see review""".split())
 
 
 def classify(text: str, pending: str | None, supplied: bool) -> Intent:
-    if re.search(r"\b(stop|never mind|nevermind|forget it|cancel request|don't|do not)\b", text):
+    if text == "cancel" or re.search(r"\b(stop|never mind|nevermind|forget it|cancel request|don't|do not)\b", text):
         return "stop"
-    if re.search(r"\b(look ?up|check status|track|show|status|details|find)\b", text):
-        return "lookup"
     if re.search(r"\b(policy|policies|rules?|fee|window|warranty|sla|restocking|enterprise|tier|eu)\b", text):
         return "policy"
+    if words(text) - OPERATIONS:
+        return "policy"
+    if re.search(r"\b(look ?up|check status|track|show|status|details|find|where|refunded)\b", text):
+        return "lookup"
     if re.search(r"\b(eligible|eligibility|quote|how much|can i|can we)\b", text):
         return "eligibility"
     if re.search(r"\b(refund|return|cancel and refund)\b", text):
         return "refund"
-    if supplied and re.fullmatch(r"[\s.,!#]*(?:(?:it is|order|actually|instead|use|please)\s*)*", text):
+    if supplied and re.fullmatch(r"[\s.,!#]*(?:(?:it is|order|actually|instead|use|please|switch to|what about)\s*)*", text):
         return pending or "lookup"
     return "policy"
 
@@ -54,6 +63,8 @@ def respond(sid: str, turn: Turn):
         return result | {"text": "Please give one order ID without an amount."}
     baseline = classify(stripped, session["pending"], bool(ids))
     intent, result["mode"] = route(text, session["pending"], baseline)
+    if baseline == "policy" and intent in ("eligibility","refund"):
+        intent = "policy"
     if intent in ("unknown", "policy"):
         return result | {"text": answer(text) if intent == "policy" else UNKNOWN}
     oid = "OL-"+ids[0] if ids else session["last_order"]
@@ -84,8 +95,12 @@ def respond(sid: str, turn: Turn):
         summary = (f"{recovery}{oid} · {order.item} · {order.account} · {order.tier} / {order.region}\n"
                    f"{order.status.title()} {order.delivered or ''} · {money(order.paid)} · "
                    f"Defect {order.defect} · " + ("No refund" if order.refunded is None else f"Refunded {money(order.refunded)}"))
-        if intent == "lookup" and not order.suspicious:
+        if order.suspicious:
+            return result | {"text":summary + "\n" + eligibility_engine(order).reason}
+        if intent == "lookup":
             return result | {"text": summary}
+        if "cancel" in text and order.status != "packed":
+            return result | {"text":summary + "\nEscalate the cancellation request. [Cancellation §1]"}
         if re.search(r"\b(defect\w*|damaged|broken)\b", text) and order.defect != "verified":
             return result | {"text":summary + "\nEscalate the defect for verification. [Returns §1] [Returns §2]"}
         offer = eligibility_engine(order)

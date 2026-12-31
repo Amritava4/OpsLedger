@@ -36,7 +36,9 @@ customer customers days day do does for from get give have how i in is it items 
 my of on or our order orders pay period please policy policies rules rule s standard tell than the their
 there this to us verified vs what when which who will with within would you if still waive waived
 exception exceptions explain work works why old newer overrides override compare versus time take takes
-support ticket limits limit cost company account accounts addendum late much owe fee-free""".split())
+support ticket limits limit cost company account accounts addendum late much owe free no charged
+paying incur under longer qualify receive we need full change base instead business
+processing process processed original""".split())
 
 
 def words(text):
@@ -51,6 +53,8 @@ def cite(*refs):
 
 def search(query: str, on: date = AS_OF):
     terms = words(query)
+    if re.search(r"\b\d{3,}\b", query) or on < date(2026,1,1):
+        return []
     scores = {}
     matched = set()
     for keywords, refs in TOPICS.items():
