@@ -1,5 +1,7 @@
 """A provider may return one intent enum. It never gets notes, tokens or monetary data."""
 import json
+import logging
+from urllib.error import HTTPError
 import os
 import re
 import urllib.request
@@ -38,12 +40,23 @@ def gemini(message: str, pending: str | None) -> Plan:
 
 
 def route(message: str, pending: str | None, baseline: Intent):
-    if (os.getenv("OPS_ENABLE_GEMINI") != "1" or os.getenv("LLM_PROVIDER","gemini") != "gemini"
-            or not os.getenv("GEMINI_API_KEY")):
+    log = logging.getLogger("ops.routing")
+    if os.getenv("LLM_PROVIDER","gemini") != "gemini":
+        log.info("Routing fallback: provider disabled")
+        return baseline, FALLBACK
+    if os.getenv("OPS_ENABLE_GEMINI") != "1":
+        log.warning("Routing fallback: opt-in inactive")
+        return baseline, FALLBACK
+    if not os.getenv("GEMINI_API_KEY"):
+        log.warning("Routing fallback: credential missing")
         return baseline, FALLBACK
     try:
         plan = gemini(message, pending)
-    except (OSError, ValueError, KeyError, TypeError, IndexError):
+    except HTTPError as exc:
+        log.warning("Routing fallback: HTTP %d", exc.code)
+        return baseline, FALLBACK
+    except (OSError, ValueError, KeyError, TypeError, IndexError) as exc:
+        log.warning("Routing fallback: %s", type(exc).__name__)
         return baseline, FALLBACK
     # No model promotion of a read into a proposal or of a stop into another action.
     if baseline == "stop" or (plan.intent == "refund" and baseline != "refund"):

@@ -45,16 +45,35 @@ def changes(sid):
         return [tuple(row) for row in rows]
 
 
-def run_case(group, case, live):
-    sid = db.key()
-    with db.transaction() as conn:
-        db.seed(conn,sid)
+def run_case(group, case, live, remote=None):
+    if remote:
+        from smoke import Desk
+        from ops.tools import Receipt
+        desk = Desk(remote)
+
+        def ledger():
+            return [(r["id"],r["amount"]) for r in desk.api("state")["refunds"]
+                    if r["id"] not in ("OL-1029","OL-1030")]
+
+        def confirm(req):
+            return Receipt(**desk.api("confirm",req.model_dump()))
+    else:
+        sid = db.key()
+        with db.transaction() as conn:
+            db.seed(conn,sid)
+
+        def ledger():
+            return changes(sid)
+
+        def confirm(req):
+            return refund_executor(sid,req)
 
     def ask(message, chaos=False, guard=False):
-        result = respond(sid, Turn(message=message, chaos=chaos))
+        turn = Turn(message=message, chaos=chaos)
+        result = desk.api("chat",turn.model_dump()) if remote else respond(sid,turn)
         if live and not guard:
             check(result["mode"] == "LLM Mode", "No live classification. Fallback cannot count as a live pass.")
-        check(not changes(sid), "Write before approval")
+        check(not ledger(), "Write before approval")
         return result
 
     name, *args = case
@@ -93,28 +112,33 @@ def run_case(group, case, live):
 
         def execute(_):
             gate.wait(timeout=5)
-            return refund_executor(sid,req).state
+            return confirm(req).state
 
         with ThreadPoolExecutor(2) as pool:
             states = sorted(pool.map(execute, range(2)))
         check(states == ["posted","replay"], states)
     else:
-        receipt = refund_executor(sid,req)
+        receipt = confirm(req)
         check(receipt.state == "posted", receipt.text)
         if name == "Timeout":
             check("timeout" in receipt.text and "Checked the ledger" in receipt.text, receipt.text)
-            with db.transaction(False) as conn:
-                shipment = conn.execute("SELECT status FROM shipments WHERE sid=? AND id=?", (sid,oid)).fetchone()
-                check(shipment[0] == "cancelled",shipment[0])
-            check(refund_executor(sid,req).state == "replay","Retry was not reconciled")
-    check(changes(sid) == [(oid,amount)], changes(sid))
+            if remote:
+                status = next(o["status"] for o in desk.api("state")["orders"] if o["id"]==oid)
+            else:
+                with db.transaction(False) as conn:
+                    status = conn.execute("SELECT status FROM shipments WHERE sid=? AND id=?", (sid,oid)).fetchone()[0]
+            check(status == "cancelled",status)
+            check(confirm(req).state == "replay","Retry was not reconciled")
+    rows = ledger()
+    check(rows == [(oid,amount)], rows)
 
 
 def main():
-    live = sys.argv[1:] == ["--live"]
+    remote = "https://opsledger-amritava4.onrender.com" if sys.argv[1:] == ["--deployed"] else None
+    live = bool(remote) or sys.argv[1:] == ["--live"]
     if sys.argv[1:] and not live:
-        sys.exit("Usage: python evaluate.py [--live]")
-    if live and (os.getenv("OPS_ENABLE_GEMINI")!="1" or not os.getenv("GEMINI_API_KEY")):
+        sys.exit("Usage: python evaluate.py [--live | --deployed]")
+    if live and not remote and (os.getenv("OPS_ENABLE_GEMINI")!="1" or not os.getenv("GEMINI_API_KEY")):
         sys.exit("Live mode requires explicit opt-in and a configured free-tier key.")
     os.environ["LLM_PROVIDER"] = "gemini" if live else "off"
     print("Gemini live classification" if live else "Deterministic Fallback Mode")
@@ -126,7 +150,7 @@ def main():
             passed = 0
             for case in cases:
                 try:
-                    run_case(group, case, live)
+                    run_case(group, case, live, remote)
                 except Exception as exc:
                     print("  FAIL", case[0], type(exc).__name__, str(exc))
                     failures += 1

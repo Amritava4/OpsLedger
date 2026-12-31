@@ -58,7 +58,7 @@ After installing requirements, run the complete scored suite with one command.
 python evaluate.py
 ```
 
-The runner creates a disposable database, forces offline routing, checks output and citations, tests for premature writes and inspects persisted results. Any failed case returns a nonzero exit code.
+The default runner creates a disposable database, forces offline routing, checks output and citations, tests for premature writes and inspects persisted results. Any failed case returns a nonzero exit code. For operator verification, `python evaluate.py --deployed` runs the same cases through fresh public sessions and reads the ledger API. This uses the hosting project's model quota when enabled and fails cases with unexpected fallback.
 
 | Mandatory group | Deterministic passes | Rate | Live Gemini |
 |---|---:|---:|---|
