@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: opsledger-amritava4
+    runtime: python
+    region: singapore
+    plan: free
+    branch: main
+    autoDeployTrigger: "off"
+    buildCommand: python -m pip install -r requirements.txt
+    startCommand: python -m uvicorn ops.app:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.14.10"
+      - key: SECURE_COOKIE
+        value: "1"
+      - key: OPS_ENABLE_GEMINI
+        value: "0"

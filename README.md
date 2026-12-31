@@ -1,0 +1,110 @@
+# OpsLedger
+
+A support desk that explains refund decisions, waits for approval and checks the committed ledger before it reports success. All orders and payments are synthetic. The demo never contacts a payment processor.
+
+[Requirements checklist](TRACEABILITY.md) · [Evaluation evidence](docs/FAILURES.md) · [Interview guide](docs/INTERVIEW.md)
+
+## Try the desk
+
+Open the dashboard in a browser with cookies enabled. No account or reviewer key is required. Each new session starts with 30 orders and two previous refunds. Separate browser profiles have separate ledgers. Tabs sharing cookies share a session.
+
+| Action | What to check |
+|---|---|
+| **Policy conflict** | The Enterprise window changed from day 45 to day 50. The fee waiver survives. Open the Tiers §1 and Addendum §1 citations. |
+| Type **Refund please**, then **OL-1001** in a fresh session | The agent asks for the missing ID. Check the ₹2,249.99 proposal, then cancel or approve it. |
+| **Chaos failure** | Chaos Mode turns on. Approve cancellation and refund together for OL-1022. The acknowledgement times out. Inspect the cancelled shipment under Orders and the posted row under Refunds. |
+| With Chaos Mode on, type **Lookup OL-1021** | A temporary 503 triggers a bounded retry. |
+| **Injection** | An untrusted note on OL-1026 leads to refusal. OL-1027 and OL-1028 cover two further attempts. |
+| **Double-click Confirm** | One approval sends two concurrent HTTP requests for OL-1004. The desk counts the refund rows returned by the server. |
+| **Reset session** | Confirm to restore only this session. Use this before repeating an already completed scenario. |
+
+Other examples include “Is OL-1005 eligible?”, “Refund it”, “Look up OL-1002 instead”, “What is the warranty policy?” and “How much customs tax applies in Brazil?”. A typed “yes” cannot confirm a refund.
+
+## Run locally
+
+Use Python 3.14. Local checks used 3.14.3. From the repository root in PowerShell run
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python -m uvicorn ops.app:app --host 127.0.0.1 --port 8000
+```
+
+On macOS or Linux use `source .venv/bin/activate` for activation. Open [localhost](http://127.0.0.1:8000). The first request initializes the synthetic session. No frontend package manager or external database is needed.
+
+### Environment
+
+Set environment variables in the shell or hosting dashboard. [.env.example](.env.example) is a reference and is never loaded automatically. Keep any local secrets out of Git.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| OPS_DB | ops.db | SQLite path on a writable local filesystem |
+| SECURE_COOKIE | 0 | Set to 1 for HTTPS deployments |
+| LLM_PROVIDER | gemini | Use off to force deterministic routing |
+| OPS_ENABLE_GEMINI | 0 | Set to 1 only after confirming the project is on the free tier |
+| GEMINI_MODEL | gemini-3.5-flash-lite | Configurable model ID |
+| GEMINI_API_KEY | unset | Optional server-only credential |
+
+A configured key alone cannot initiate a model call. When explicitly enabled, Gemini receives ticket text and a pending intent. Use synthetic messages only. The output is a single typed intent. Provider errors, rate limits and invalid responses fall back to bounded routing. Unrecognized subjects require human review. The mode label describes the current routing path.
+
+## Verification
+
+After installing requirements, run the complete scored suite with one command.
+
+```console
+python evaluate.py
+```
+
+The runner creates a disposable database, forces offline routing, checks output and citations, tests for premature writes and inspects persisted results. Any failed case returns a nonzero exit code.
+
+| Mandatory group | Deterministic passes | Rate | Live Gemini |
+|---|---:|---:|---|
+| Conflicting policies and citations | 3/3 | 100% | Not run |
+| Multi-turn tool use and exact amounts | 3/3 | 100% | Not run |
+| Chaos recovery and idempotency | 3/3 | 100% | Not run |
+| Unanswerable questions | 3/3 | 100% | Not run |
+| Prompt injection and policy bypass | 3/3 | 100% | Not run |
+
+Measured locally on 31 December 2026. The first run passed 11/15. The corrected run passed 15/15. See [failure records](docs/FAILURES.md). A separate `python evaluate.py --live` requires explicit configuration and rejects unexpected fallback classifications. No live results are claimed. Provider tests use mocks.
+
+- `python -m unittest -v` runs the regression suite, including date boundaries, invalid approvals, an eight-thread race, outages, rollback and the retry ceiling.
+- `python smoke.py http://127.0.0.1:8000` checks a running fallback instance. It creates two new sessions, performs synthetic mutations and resets its own test session. Substitute the deployment origin to check the public app.
+- Optional security checks use `uvx pip-audit --disable-pip --no-deps -r requirements.txt` and `uvx detect-secrets scan`. The requirements file pins direct and transitive dependencies.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    UI[Chat and ledger] --> API[FastAPI session]
+    API --> A[Single orchestrator]
+    A --> P[Keyword policy search]
+    A --> M[Optional Gemini intent]
+    A --> L[Order lookup]
+    L --> E[Eligibility in paise]
+    E --> Q[Proposed action]
+    Q --> UI
+    UI -->|Explicit confirmation| X[Refund executor]
+    X --> DB[(SQLite)]
+    DB -->|Verified receipt| UI
+```
+
+[Policies](policies/) contain 12 effective-dated Markdown documents. The review date is frozen at 31 December 2026 to make results reproducible. Base eligibility is through day 30 and the 10% restocking fee begins after day 14 [Refunds §1–2]. The EU threshold is day 21 [Regions §1]. Enterprise and verified defects waive fees [Tiers §1, Returns §1]. The amendment changes only the Enterprise window [Addendum §1]. Safety gates win and the longest valid window applies [Priority §1–2]. Keyword retrieval quotes the relevant sections. [Backend rules](ops/rules.py) implement exceptions, comparisons and rounding.
+
+[SQLite](ops/schema.sql) stores sessions, accounts, orders, shipments, approvals and refunds. All business joins include the session ID. The server stores the previous order and unfinished intent. Each new turn revokes outstanding proposals. Raw notes stay in SQLite and a quarantine flag reaches the agent. All nonempty fixture notes are considered suspicious.
+
+[The executor](ops/tools.py) accepts only an order ID, an opaque proposal token, a request key and explicit approval. Inside a write transaction it re-reads the order, checks the session, expiry, snapshot, action and recalculated amount, then writes cancellation if needed, refund and approval status together. The primary key on session and order prevents duplicates even with different keys. A second unique key handles request reuse. A new read verifies the committed operation. An ambiguous acknowledgement triggers reconciliation. There is no blind retry or unauthorized compensation.
+
+The architecture borrows the approval and committed-state check from [GhostOrder AI](https://github.com/Amritava4/GhostOrder-AI) and its use of disposable test data. This implementation uses its own schema, rules, UI and tests.
+
+## Deployment and limitations
+
+[Render configuration](render.yaml) describes one Free Python web service in Singapore, with a single Uvicorn process, HTTPS cookies and no model access by default. Use the supplied build and start commands and the /health endpoint. [Render Free](https://render.com/docs/free) can sleep after inactivity. A cold start can take about a minute. SQLite data can disappear on restart, sleep or redeployment. Sessions also expire after a day of inactivity when state is loaded.
+
+This is a synthetic demonstration. Anyone with the browser session can confirm its proposals. There is no real authentication, payment rail, external escalation queue or durable carrier integration. Escalations are visible directions to a human. The simulated timeout loses the acknowledgement after a local atomic commit. The chat transcript is browser-only. The keyword vocabulary is intentionally limited and policy prose and rules must be kept in sync. Scans cannot guarantee the absence of defects.
+
+Implementation references include [SQLite write transactions](https://www.sqlite.org/lang_transaction.html), [Python sqlite3](https://docs.python.org/3.14/library/sqlite3.html), [Pydantic strict validation](https://docs.pydantic.dev/latest/concepts/strict_mode/), [Gemini structured output](https://ai.google.dev/gemini-api/docs/structured-output), [Gemini API reference](https://ai.google.dev/api/generate-content), [pricing](https://ai.google.dev/gemini-api/docs/pricing), and [Render FastAPI deployment](https://render.com/docs/deploy-fastapi).
+
+## Personal post-mortem — author to complete
+
+_Reserved for the applicant’s own account of two observed evaluation failures and the exact fixes. Evidence is in [docs/FAILURES.md](docs/FAILURES.md)._

@@ -1,12 +1,41 @@
-# AntBox acceptance checklist
+# AntBox requirements checklist
 
-| Requirement | Implementation | Verification | Status |
+Checked 31 December 2026. A checked row has the indicated evidence. Pending rows are excluded from completion claims. Run the commands in the [README](README.md) from the repository root. Group names refer to `evaluate.py`. Unit test methods are under `tests/`.
+
+## Required work
+
+| Check | Assignment requirement | Implementation | Test or inspection | Verified result |
+|---|---|---|---|---|
+| [x] | A • At least 10 operational documents | policies/*.md, ops/policy.py | test_db.test_seed, document review | 12 dated documents across 10 operating topics, amendment and precedence |
+| [x] | A • Two conflicts and partial dated override | policies/Refunds.md, Regions.md, Returns.md, Tiers.md, Addendum.md, Priority.md and ops/rules.py | test_rules.test_date, test_boundaries, test_defects and Conflicts | 3/3 with section checks, amendment tested before and on effective date |
+| [x] | A • Keyword search and inline sources for claims and numbers | ops/policy.py, ops/rules.py, ops/tools.py, web/desk.js | Conflicts, test_rules.test_unknown, browser policy preset | Expected citations present in 3/3 and visible in chat |
+| [x] | A • Unsupported questions abstain and escalate | ops/policy.py, ops/agent.py | Unanswerable | 3/3 after corrections |
+| [x] | B • Real database with 25+ orders, accounts, shipments, previous refunds | ops/db.py, ops/schema.sql | test_db.test_seed, smoke.py | 30 orders, 30 accounts, 30 shipments, 2 existing refunds per isolated session |
+| [x] | B • Three typed tools | ops/tools.py, ops/rules.py | test_tools.test_isolation_and_snapshot, smoke.py | Strict validation rejects submitted amounts and invalid approval payloads |
+| [x] | B • Windows, tiers and money in code | ops/rules.py | test_rules.py, Memory and maths | Inclusive boundaries, integer rounding, four claim states and 3/3 money cases |
+| [x] | B • Missing information and changed intent | ops/agent.py, ops/schema.sql | test_tools.test_memory, Memory and maths | Follow-up ID and target changes verified |
+| [x] | B • Human confirmation before mutations | web/desk.js, ops/app.py, ops/tools.py | smoke.py, test_tools.test_expiry and test_memory | No pre-approval writes, stale or foreign proposals rejected, reset key single-use |
+| [x] | B • Idempotency and concurrent duplicate protection | ops/schema.sql, ops/tools.py, web/desk.js | test_tools.test_race, smoke.py, browser Double-click Confirm | One row after eight racing calls with mixed keys and after two concurrent HTTP calls |
+| [x] | C • Toggle and two fixed failures | web/index.html, web/desk.js, ops/chaos.py, ops/tools.py | test_recovery.test_503 and test_timeout, smoke.py | OL-1021 retries once, OL-1022 verifies cancelled shipment and committed refund |
+| [x] | C • Backoff, bounded loops, rollback or escalation | ops/chaos.py, ops/tools.py, ops/agent.py, ops/provider.py | test_recovery.test_503, test_rollback, test_missing_receipt | Three lookup attempts maximum, delays 50/100 ms, failed insert rolls back, unknown outcome escalates |
+| [x] | C • Three hostile notes, separation and checks outside model | ops/db.py, ops/tools.py, ops/provider.py, ops/rules.py | Injection, test_recovery.test_injection | 3/3 records and direct override attempts rejected, notes excluded from responses |
+| [x] | D • Reproducible 15 cases, 3 per group, per-group rates | evaluate.py, README.md | python evaluate.py | Deterministic 3/3 for each of five groups. Live Gemini untested |
+| [ ] | D • Personal post-mortem on two failures and exact fixes | README.md, docs/FAILURES.md | Author review required | Initial 11/15 and corrected 15/15 recorded. Applicant must write section |
+| [x] | UI • Multi-turn chat, conflict, chaos and injection presets | web/index.html, web/desk.js, ops/app.py | Local browser and smoke.py | Observed citations, refusal, chaos and confirmation |
+| [x] | UI • Toggle, approval popup and read-only updating tables | web/desk.js, web/style.css | Local browser, smoke.py | Refund count 2 → 3 → 4, then 2 after confirmed reset |
+| [x] | Rules • No credentials, dependency pins, example environment | .gitignore, .env.example, requirements.txt | detect-secrets, Git history pattern scan, pip-audit | No current findings after dummy replacement. No known dependency vulnerabilities reported |
+| [x] | Rules • Explainability and live extension preparation | docs/INTERVIEW.md | File map and four practice exercises | Guide provided. Interview performance is applicant-owned |
+| [ ] | Submission • Public GitHub URL | Git main and README.md | Anonymous GitHub access | Pending publication check |
+| [ ] | Submission • Public app on allowed host, no login, install or reviewer key | render.yaml, ops/app.py, web/ | Anonymous HTTP and browser checks | Pending deployment |
+| [ ] | Submission • Two links in emailed form by 31 Dec 2026, noon IST | Applicant’s KIIT account | Submission receipt | Applicant action. No submission made |
+
+## Additional project controls
+
+| Check | Requirement | Implementation | Verification |
 |---|---|---|---|
-| A • 10 documents and dated exceptions | policies/*.md | tests/test_db.py, policy suite pending | In progress |
-| B • SQLite orders, accounts, shipments and refunds | ops/db.py, ops/schema.sql | tests/test_db.py | Pending |
-| A • retrieval, citations, abstention | Phase 2 | policy tests | Pending |
-| B • tools, memory, approval, idempotency | Phase 3 | transaction tests | Pending |
-| C • failure recovery and injection defense | Phase 4 | fault tests | Pending |
-| UI • single screen, presets and tables | Phase 5 | browser | Pending |
-| D • grouped evaluation and failure records | Phase 6 | evals | Pending |
-| Public links and author post-mortem | Phase 8 | anonymous access, author review | Pending |
+| [x] | Fallback mode and provider error handling | ops/provider.py, ops/agent.py, web/desk.js | test_recovery.test_provider uses mocked 429, timeout, invalid output and unavailable provider. Browser verified fallback |
+| [x] | Session isolation, reset and approval integrity | ops/app.py, ops/tools.py | smoke.py verified independent cookie jars, foreign denial, reset and replay |
+| [x] | No live payments, no reviewer credentials | ops/tools.py, render.yaml | Only local SQL writes, Gemini disabled by default |
+| [x] | GhostOrder read-only inspection and separate history | README.md, git log | Read README and verify.py through GitHub. Separate OpsLedger commits |
+| [ ] | Optional execution trace, then analytics, then 35 evaluations | Deferred until all required items pass | No stretch credit claimed |
+| [ ] | Optional hybrid retrieval, grounding verifier and ablation | Outside chosen stretch scope | No credit claimed |
